@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題11の解説: セキュリティ演習</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="10-idempotency.html">← 課題10</a><a href="index.html">解説の一覧</a
+        ><a href="12-ci-cd.html">課題12 →</a>
+      </nav>
+      <h1>課題11の解説: セキュリティ演習</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/11-security.md</code></p>
+      <p>
+        8つの脆弱性の直し方の要点です。修正版は、<strong>自分で直してテストが通った後に</strong>比べてください。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>npm run lab:start -- &lt;番号&gt;</code></li>
+          <li>テストが失敗することを確認</li>
+          <li>原因を言葉にしてから直す</li>
+          <li>修正版と比べる</li>
+        </ol>
+      </section>
+      <section>
+        <h2>どの演習でも同じ考え方</h2>
+        <ol>
+          <li>
+            外部から来る値が、<strong>何として解釈されるか</strong>(SQL・コマンド・パス・URL)を追う
+          </li>
+          <li>
+            直した後は、攻撃が防げることと<strong>正常な利用が壊れていないこと</strong>の両方を確認する
+          </li>
+        </ol>
+      </section>
+      <section>
+        <h2>01 SQLインジェクション</h2>
+        <p>
+          値が SQL の構造として解釈される。<strong>バインド変数</strong>で分離し、<code
+            >z.enum</code
+          >
+          で許可する値を絞る
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import Database from 'better-sqlite3';
+import Fastify from 'fastify';
+import { z } from 'zod';
+
+const querySchema = z.object({ status: z.enum(['PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED']) }).strict();
+
+export function buildLabApp(db: Database.Database) {
+  const app = Fastify();
+
+  app.get('/requests', async (req, reply) =&gt; {
+    // 対策1: 入力を許可リスト(enum)で検証する
+    const parsed = querySchema.safeParse(req.query);
+    if (!parsed.success) return reply.status(400).send({ error: 'invalid status' });
+
+    // 対策2: 値はバインド変数(?)で渡す。SQLの構造とデータを混ぜない
+    const rows = db
+      .prepare('SELECT id, status, owner FROM requests WHERE status = ?')
+      .all(parsed.data.status);
+    return { items: rows };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/01-sql-injection/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>02 コマンドインジェクション</h2>
+        <p>
+          入力がシェルに解釈される。<strong><code>execFile</code> で引数を配列</strong
+          >にし、使える文字を限定する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import Fastify from 'fastify';
+
+const execFileAsync = promisify(execFile);
+const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+
+export function buildLabApp() {
+  const app = Fastify();
+
+  app.get('/repo-info', async (req, reply) =&gt; {
+    const { name } = req.query as { name?: unknown };
+    // 対策1: 入力を許可リスト形式で検証する
+    if (typeof name !== 'string' || !REPO_NAME.test(name) || name === '.' || name === '..') {
+      return reply.status(400).send({ error: 'invalid name' });
+    }
+    // 対策2: シェルを介さない execFile で、引数を配列として渡す(; や &amp;&amp; は単なる文字になる)
+    const { stdout } = await execFileAsync('echo', ['repository:', name]);
+    return { output: stdout };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/02-command-injection/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>03 パストラバーサル</h2>
+        <p>
+          <code>..</code>
+          で外に出られる。文字を限定し、<strong>解決した後のパスが基点の内側</strong>かを確認する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import { readFileSync, realpathSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import Fastify from 'fastify';
+
+const TEMPLATE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+export function buildLabApp(baseDir: string) {
+  const app = Fastify();
+  // 実体のパス(シンボリックリンクを解決したもの)で比較する
+  const templatesDir = realpathSync(resolve(baseDir, 'templates'));
+
+  app.get('/templates', async (req, reply) =&gt; {
+    const { name } = req.query as { name?: unknown };
+    // 対策1: ファイル名として使える文字だけを許可する("/" や ".." を含む名前は拒否)
+    if (typeof name !== 'string' || !TEMPLATE_NAME.test(name)) {
+      return reply.status(400).send({ error: 'invalid name' });
+    }
+    try {
+      // 対策2(多層防御): シンボリックリンクを解決した後のパスが、templatesDir の内側にあることを確認する
+      const target = realpathSync(resolve(templatesDir, name));
+      if (!target.startsWith(templatesDir + sep)) {
+        return reply.status(400).send({ error: 'invalid name' });
+      }
+      return { content: readFileSync(target, 'utf8') };
+    } catch {
+      return reply.status(404).send({ error: 'not found' });
+    }
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/03-path-traversal/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>04 入力値検証の不備</h2>
+        <p>
+          <code>as</code> は検査しない。<code>strict()</code> で検証し、<strong
+            >サーバーが決める項目は入力と分ける</strong
+          >
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import Fastify from 'fastify';
+import { z } from 'zod';
+
+const createSchema = z
+  .object({
+    name: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/),
+    visibility: z.enum(['public', 'private']),
+  })
+  .strict(); // 想定外のフィールド(status, owner など)は拒否する
+
+const listSchema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(10) }).strict();
+
+interface StoredRequest {
+  id: number;
+  name: string;
+  visibility: 'public' | 'private';
+  status: 'PENDING';
+  owner: string;
+}
+
+export function buildLabApp() {
+  const app = Fastify({ bodyLimit: 16 * 1024 });
+  const store: StoredRequest[] = [];
+
+  app.post('/requests', async (req, reply) =&gt; {
+    const parsed = createSchema.safeParse(req.body);
+    if (!parsed.success) return reply.status(400).send({ error: 'invalid body' });
+    // サーバー側で決める項目は、クライアントの入力から切り離して設定する
+    const record: StoredRequest = { id: store.length + 1, status: 'PENDING', owner: 'anonymous', ...parsed.data };
+    store.push(record);
+    return reply.status(201).send(record);
+  });
+
+  app.get('/requests', async (req, reply) =&gt; {
+    const parsed = listSchema.safeParse(req.query);
+    if (!parsed.success) return reply.status(400).send({ error: 'invalid query' });
+    return { items: store.slice(0, parsed.data.limit) };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/04-input-validation/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>05 秘密のハードコード</h2>
+        <p>コードは履歴に残る。<strong>環境変数</strong>から受け取り、無ければ起動しない</p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import { createHmac, timingSafeEqual } from 'node:crypto';
+import Fastify from 'fastify';
+
+export function buildLabApp(env: Record&lt;string, string | undefined&gt; = process.env) {
+  // 対策: 秘密は環境変数から受け取る。無ければ「起動しない」(弱い既定値で動かさない)
+  const signingKey = env.SIGNING_KEY;
+  const adminPassword = env.ADMIN_PASSWORD;
+  if (!signingKey || signingKey.length &lt; 32) throw new Error('SIGNING_KEY(32文字以上)が必要です');
+  if (!adminPassword || adminPassword.length &lt; 16) throw new Error('ADMIN_PASSWORD(16文字以上)が必要です');
+
+  const app = Fastify();
+
+  app.get('/token', async (req) =&gt; {
+    const { user } = req.query as { user: string };
+    const signature = createHmac('sha256', signingKey).update(user).digest('hex');
+    return { token: `${user}.${signature}` };
+  });
+
+  app.get('/admin', async (req, reply) =&gt; {
+    const { password } = req.query as { password?: string };
+    // 対策: 比較は一定時間で行う(タイミング攻撃対策)
+    const a = Buffer.from(password ?? '');
+    const b = Buffer.from(adminPassword);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return reply.status(401).send({ error: 'unauthorized' });
+    return { ok: true };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/05-hardcoded-secret/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>06 エラー情報の公開</h2>
+        <p>内部情報が攻撃の手がかりになる。<strong>定型文と ID</strong> を返し、詳細はログへ</p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import { randomUUID } from 'node:crypto';
+import Database from 'better-sqlite3';
+import Fastify from 'fastify';
+
+export function buildLabApp(db: Database.Database, log: (entry: object) =&gt; void = () =&gt; {}) {
+  const app = Fastify();
+
+  app.get('/requests/:id', async (req, reply) =&gt; {
+    const { id } = req.params as { id: string };
+    try {
+      const row = db.prepare('SELECT id, status FROM requests WHERE id = ?').get(id);
+      if (!row) return reply.status(404).send({ error: 'not found' });
+      return row;
+    } catch (error) {
+      // 対策: 詳細は内部ログにだけ残し、利用者には汎用メッセージと問い合わせ用IDだけを返す
+      const errorId = randomUUID();
+      log({ errorId, error });
+      return reply.status(500).send({ error: 'internal error', errorId });
+    }
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/06-error-disclosure/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>07 認可の欠如</h2>
+        <p>
+          クライアントの申告を信じている。<strong>サーバー側のデータ</strong>で、全部の操作を確認する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import Fastify from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+interface Item {
+  id: number;
+  owner: string;
+  name: string;
+}
+
+/** ユーザーと役割は「サーバー側」で管理する。クライアントが送る値を信用しない。 */
+const USERS: Record&lt;string, { role: 'user' | 'admin' }&gt; = {
+  alice: { role: 'user' },
+  bob: { role: 'user' },
+  root: { role: 'admin' },
+};
+
+export function buildLabApp() {
+  const app = Fastify();
+  const items: Item[] = [];
+
+  // 認証: x-user が既知のユーザーであること(学習用の簡易認証)
+  function authenticate(req: FastifyRequest, reply: FastifyReply) {
+    const name = req.headers['x-user'];
+    const user = typeof name === 'string' ? USERS[name] : undefined;
+    if (typeof name !== 'string' || !user) {
+      void reply.status(401).send({ error: 'unauthorized' });
+      return null;
+    }
+    return { name, role: user.role };
+  }
+
+  // 認可: 持ち主か管理者のみ。他人のものは「存在しない」ことにする(存在の有無も隠す)
+  function findAuthorized(id: string, user: { name: string; role: string }) {
+    const item = items.find((i) =&gt; i.id === Number(id));
+    return item &amp;&amp; (item.owner === user.name || user.role === 'admin') ? item : undefined;
+  }
+
+  app.post('/items', async (req, reply) =&gt; {
+    const user = authenticate(req, reply);
+    if (!user) return;
+    const { name } = req.body as { name: string };
+    const item = { id: items.length + 1, owner: user.name, name };
+    items.push(item);
+    return reply.status(201).send(item);
+  });
+
+  app.get('/items/:id', async (req, reply) =&gt; {
+    const user = authenticate(req, reply);
+    if (!user) return;
+    const item = findAuthorized((req.params as { id: string }).id, user);
+    return item ?? reply.status(404).send({ error: 'not found' });
+  });
+
+  app.delete('/items/:id', async (req, reply) =&gt; {
+    const user = authenticate(req, reply);
+    if (!user) return;
+    const item = findAuthorized((req.params as { id: string }).id, user);
+    if (!item) return reply.status(404).send({ error: 'not found' });
+    items.splice(items.indexOf(item), 1);
+    return reply.status(204).send();
+  });
+
+  app.get('/admin/stats', async (req, reply) =&gt; {
+    const user = authenticate(req, reply);
+    if (!user) return;
+    if (user.role !== 'admin') return reply.status(403).send({ error: 'forbidden' });
+    return { count: items.length };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は
+          <code>security-labs/07-broken-access-control/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>08 SSRF</h2>
+        <p>
+          サーバーが指定先に通信してしまう。<strong>許可リスト</strong>(完全一致)・リダイレクト拒否・タイムアウト
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code>import Fastify from 'fastify';
+
+/** 取得を許可するホスト(許可リスト)。拒否リストは抜け漏れが出やすいので使わない。 */
+const ALLOWED_HOSTS = new Set(['avatars.githubusercontent.com']);
+
+function parseAllowedUrl(raw: unknown): URL | null {
+  if (typeof raw !== 'string' || raw.length &gt; 2048) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null; // http / file / ftp などを拒否
+  if (url.username || url.password) return null; // https://許可ホスト@evil.example のような細工を拒否
+  if (url.port !== '') return null; // 想定外のポートを拒否
+  if (!ALLOWED_HOSTS.has(url.hostname)) return null; // ホスト名は完全一致(前方一致・部分一致は不可)
+  return url;
+}
+
+export function buildLabApp() {
+  const app = Fastify();
+
+  app.get('/avatar', async (req, reply) =&gt; {
+    const url = parseAllowedUrl((req.query as { url?: unknown }).url);
+    if (!url) return reply.status(400).send({ error: 'invalid url' });
+
+    // redirect: 'error' … リダイレクトで許可リスト外に誘導されるのを防ぐ
+    // signal … 応答しない相手でも、いつまでも待たない
+    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const body = await res.text();
+    return { status: res.status, bytes: body.length };
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <p>脆弱版・攻撃の例・検出の限界は <code>security-labs/08-ssrf/README.md</code>。</p>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>危険な文字を禁止する(拒否リスト)</td>
+                <td>別の表記ですり抜けられる</td>
+              </tr>
+              <tr>
+                <td>CodeQL が何も出さないので安全と考える</td>
+                <td>認可の欠如などは検出されない(このリポジトリの実測でも未検出)</td>
+              </tr>
+              <tr>
+                <td><code>exercise/*</code> ブランチを <code>main</code> にマージする</td>
+                <td>脆弱なコードが混ざる(CI が失敗する)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run lab:test -- 01
+npm run exercise -- 11</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>検出できた4つと、できなかった4つの違いは?</li>
+          <li>認証と認可の違いは?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="10-idempotency.html">← 課題10</a><a href="index.html">解説の一覧</a
+        ><a href="12-ci-cd.html">課題12 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

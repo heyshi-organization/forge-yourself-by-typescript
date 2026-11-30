@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題12の解説: CI/CD(GitHub Actions)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="11-security.html">← 課題11</a><a href="index.html">解説の一覧</a
+        ><a href="13-final-project.html">課題13 →</a>
+      </nav>
+      <h1>課題12の解説: CI/CD(GitHub Actions)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/12-ci-cd.md</code></p>
+      <p>
+        雛形の危ない点を1つずつ直します。<strong>権限を最小に、使うコードを固定し、時間に上限を付ける</strong>のが基本です。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>npm run exercise -- 12</code> で違反の一覧を見る</li>
+          <li><code>permissions</code> と <code>timeout-minutes</code></li>
+          <li>SHA 固定と <code>persist-credentials: false</code></li>
+          <li>品質ステップを足す</li>
+          <li>実際の PR で動かし、わざと失敗させる</li>
+        </ol>
+      </section>
+      <section>
+        <h2>書き上げ方</h2>
+        <h3>考え方</h3>
+        <p>
+          下は解説用のサンプルです。<code>check-workflows.mjs</code>(<code>--require-quality-steps</code>)に合格することを確認しています。GitHub
+          上では実行していません。SHA は、このリポジトリの <code>ci.yml</code> と同じ値です。
+        </p>
+        <details>
+          <summary>コードを見る(答え): サンプル(starter/ci/ci.yml)</summary>
+          <pre><code>name: Learner CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# トップレベルは権限なし。必要な権限は job に付ける
+permissions: {}
+
+# 同じブランチの古い実行はキャンセルする
+concurrency:
+  group: learner-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>permissions: {}</code> を全体に置き、必要な job にだけ
+            <code>contents: read</code> を付ける
+          </li>
+          <li>
+            <code>@v4</code> のようなタグは付け替えられる。40桁のコミット SHA
+            で固定し、コメントにバージョンを書く
+          </li>
+          <li>速く終わり原因が分かりやすい検査(lint・フォーマット)を先に置く</li>
+          <li>
+            <code>npm ci --ignore-scripts</code> で、依存パッケージの install script を実行しない
+          </li>
+          <li>
+            <code>npm audit</code> は本番依存の High
+            以上だけで失敗させる。基準が厳しすぎる検査は無視されるようになる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>run:</code> に
+                  <code>${{ github.event.pull_request.title }}</code> を直接書く
+                </td>
+                <td>タイトルがコマンドとして実行されうる。<code>env:</code> 経由で渡す</td>
+              </tr>
+              <tr>
+                <td><code>pull_request_target</code> を使う</td>
+                <td>fork のコードに権限と秘密が渡るおそれがある</td>
+              </tr>
+              <tr>
+                <td>必須チェックに設定しない</td>
+                <td>CI が失敗してもマージできてしまう</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 12
+node scripts/check-workflows.mjs starter/ci --require-quality-steps</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>SHA 固定は何を防ぐ?</li>
+          <li>どの検査を「失敗」にし、どれを参考情報にする?その理由は?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="11-security.html">← 課題11</a><a href="index.html">解説の一覧</a
+        ><a href="13-final-project.html">課題13 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

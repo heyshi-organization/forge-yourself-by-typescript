@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題05の解説: API設計(Fastify)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="04-validation.html">← 課題04</a><a href="index.html">解説の一覧</a
+        ><a href="06-dependency-injection.html">課題06 →</a>
+      </nav>
+      <h1>課題05の解説: API設計(Fastify)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/05-api-design.md</code></p>
+      <p>
+        HTTP層の仕事は「<strong>受け取る → 検証する → サービスを呼ぶ → 返す</strong
+        >」だけです。先にエラーの出口を1か所に作ります。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>sendError</code></li>
+          <li>
+            <code>toFieldIssues</code> / <code>parseWith</code> / <code>coerceErrorCode</code>
+          </li>
+          <li><code>handleError</code></li>
+          <li><code>buildApp</code> の設定・フック・ハンドラ</li>
+          <li>ルートを1本ずつ</li>
+        </ol>
+      </section>
+      <section>
+        <h2>エラーの出口: sendError と parseWith</h2>
+        <h3>考え方</h3>
+        <p>
+          呼び出し側は<strong>エラーコードを選ぶだけ</strong>にします。ステータスと文面はカタログから引くので、食い違いが起きません。
+        </p>
+        <details>
+          <summary>
+            コードを見る(答え): sendError / toFieldIssues / parseWith / coerceErrorCode
+          </summary>
+          <pre><code>export function sendError(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  code: ErrorCode,
+  extra: {
+    requestId?: string | undefined;
+    issues?: readonly FieldIssue[] | undefined;
+    retryAfterSeconds?: number | undefined;
+  } = {},
+): FastifyReply {
+  const def = ERROR_CATALOG[code];
+  if (extra.retryAfterSeconds !== undefined)
+    reply.header('retry-after', String(extra.retryAfterSeconds));
+  const body: ErrorBody = {
+    error: {
+      code,
+      message: def.message,
+      correlationId: request.id,
+      ...(extra.requestId === undefined ? {} : { requestId: extra.requestId }),
+      ...(extra.issues === undefined ? {} : { details: extra.issues }),
+    },
+  };
+  return reply.status(def.status).send(body);
+}
+
+/** ZodErrorを、入力値を含まない FieldIssue の配列にする。 */
+export function toFieldIssues(error: ZodError): FieldIssue[] {
+  return error.issues.map((i) =&gt; ({ path: i.path.join('.') || '(root)', message: i.message }));
+}
+
+/** スキーマで検証する。失敗したら VALIDATION_ERROR(400) の AppError を投げる。 */
+export function parseWith&lt;T&gt;(schema: ZodType&lt;T&gt;, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success)
+    throw new AppError('VALIDATION_ERROR', { issues: toFieldIssues(result.error) });
+  return result.data;
+}
+
+/** 保存済みの失敗(FAILED)のコードをHTTPレスポンスにするときに使う。 */
+export function coerceErrorCode(code: string): ErrorCode {
+  return isErrorCode(code) ? code : 'INTERNAL_ERROR';
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>...(x === undefined ? {} : { x })</code> は「値があるときだけキーを足す」書き方
+          </li>
+          <li>
+            <code>toFieldIssues</code> は <code>path</code> と
+            <code>message</code> だけを返し、入力値を返さない
+          </li>
+          <li>
+            <code>parseWith&lt;T&gt;(schema: ZodType&lt;T&gt;)</code>
+            はジェネリクス。戻り値の型がスキーマから決まる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>handleError</h2>
+        <h3>考え方</h3>
+        <p>
+          例外を「<strong>分かっているもの → 分からないもの</strong
+          >」の順に判定します。最後は必ず汎用の 500 です。
+        </p>
+        <details>
+          <summary>コードを見る(答え): handleError</summary>
+          <pre><code>/** すべての例外を、利用者に返してよい形に変換する(エラーハンドラから呼ぶ)。 */
+export function handleError(
+  error: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply {
+  if (error instanceof AppError) {
+    if (error.httpStatus &gt;= 500) request.log.error({ err: error }, 'アプリケーションエラー');
+    return sendError(request, reply, error.code, {
+      requestId: error.options.requestId,
+      issues: error.options.issues,
+      retryAfterSeconds: error.options.retryAfterSeconds,
+    });
+  }
+  if (error instanceof ZodError) {
+    return sendError(request, reply, 'VALIDATION_ERROR', { issues: toFieldIssues(error) });
+  }
+
+  // Fastify自身が出す4xx(JSONの構文エラー、Content-Type違い、ボディ過大など)
+  const statusCode = (error as { statusCode?: unknown }).statusCode;
+  if (typeof statusCode === 'number' &amp;&amp; statusCode &gt;= 400 &amp;&amp; statusCode &lt; 500) {
+    if (statusCode === 415) return sendError(request, reply, 'UNSUPPORTED_MEDIA_TYPE');
+    if (statusCode === 413) return sendError(request, reply, 'PAYLOAD_TOO_LARGE');
+    return sendError(request, reply, 'VALIDATION_ERROR', {
+      issues: [{ path: '(body)', message: 'リクエストボディを解釈できません' }],
+    });
+  }
+
+  // 想定外の例外: 詳細はログにだけ出し、利用者には汎用メッセージを返す
+  request.log.error({ err: error }, '想定外のエラー');
+  return sendError(request, reply, 'INTERNAL_ERROR');
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>error</code> は <code>unknown</code>。<code>instanceof</code> で絞り込んでから使う
+          </li>
+          <li>想定外の例外は、詳細をログに出し、利用者には何も伝えない</li>
+          <li>Fastify 自身の 4xx(壊れた JSON など)も同じエラー形式にそろえる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>buildApp とルート</h2>
+        <h3>考え方</h3>
+        <p>
+          ハンドラの中で
+          <code>try/catch</code>
+          を書きません。投げればエラーハンドラが処理します。ハンドラは上から読むと手順になる形にします。
+        </p>
+        <details>
+          <summary>コードを見る(答え): buildApp</summary>
+          <pre><code>export function buildApp(deps: AppDeps): FastifyInstance {
+  const { service } = deps;
+  const app = Fastify({
+    loggerInstance: deps.logger,
+    genReqId: resolveCorrelationId,
+    logController: new LogController({ requestIdLogLabel: 'correlationId' }),
+    bodyLimit: 16 * 1024,
+  });
+
+  app.addHook('onSend', async (request, reply) =&gt; {
+    reply.header('x-correlation-id', request.id);
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('cache-control', 'no-store');
+  });
+  app.setErrorHandler((error, request, reply) =&gt; handleError(error, request, reply));
+  app.setNotFoundHandler((request, reply) =&gt; sendError(request, reply, 'NOT_FOUND'));
+
+  app.get('/healthz', async () =&gt; ({ status: 'ok' }));
+  app.get('/openapi.json', async () =&gt; buildOpenApiDocument());
+
+  app.post('/v1/repository-requests', async (request, reply) =&gt; {
+    const idempotencyKey = parseIdempotencyKey(request);
+    const body = parseWith(createRepositoryBodySchema, request.body);
+    const { request: result, replayed } = await service.submit({
+      spec: toRepositorySpec(body),
+      idempotencyKey,
+    });
+
+    if (replayed) reply.header('idempotent-replayed', 'true');
+    if (result.status === 'FAILED') {
+      return sendError(request, reply, coerceErrorCode(result.error.code), {
+        requestId: result.id,
+      });
+    }
+    reply.header('location', `/v1/repository-requests/${result.id}`);
+    return reply.status(replayed ? 200 : 201).send(toRequestResource(result));
+  });
+
+  app.get('/v1/repository-requests', async (request) =&gt; {
+    const query = parseWith(listQuerySchema, request.query);
+    const page = await service.list(query);
+    return {
+      items: page.items.map(toRequestResource),
+      total: page.total,
+      limit: page.limit,
+      offset: page.offset,
+    };
+  });
+
+  app.get('/v1/repository-requests/:id', async (request) =&gt; {
+    const { id } = parseWith(requestIdParamSchema, request.params);
+    return toRequestResource(await service.get(id));
+  });
+
+  return app;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li><code>service</code> は引数で受け取る。テストではスタブに差し替えられる</li>
+          <li>
+            <code>FAILED</code>
+            は例外ではなく「保存された結果」なので、ハンドラで分岐してエラー形式で返す
+          </li>
+          <li>新規は 201、再送は 200 と <code>idempotent-replayed</code> ヘッダ</li>
+          <li>
+            返すのは <code>toRequestResource</code> を通した値。内部の項目(<code
+              >idempotencyKey</code
+            >
+            など)を出さない
+          </li>
+          <li><code>onSend</code> フックで共通ヘッダを付けると、エラー応答にも漏れなく付く</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>reply.send(error)</code> や <code>error.message</code> をそのまま返す</td>
+                <td>内部の情報が漏れる</td>
+              </tr>
+              <tr>
+                <td>ハンドラごとに <code>try/catch</code></td>
+                <td>形式がばらつき、書き忘れが出る</td>
+              </tr>
+              <tr>
+                <td>保存した要求をそのまま返す</td>
+                <td><code>requestHash</code> などが公開される</td>
+              </tr>
+              <tr>
+                <td>受け取った <code>X-Correlation-Id</code> を無条件に使う</td>
+                <td>ログに任意の文字列を混ぜられる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 05</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>GitHub の認証エラーを、なぜ 401 ではなく 502 で返す?</li>
+          <li>ビジネス判断をハンドラに書くと何が困る?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="04-validation.html">← 課題04</a><a href="index.html">解説の一覧</a
+        ><a href="06-dependency-injection.html">課題06 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

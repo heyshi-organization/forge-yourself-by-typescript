@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題09の解説: データベース(SQLite)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="08-error-handling.html">← 課題08</a><a href="index.html">解説の一覧</a
+        ><a href="10-idempotency.html">課題10 →</a>
+      </nav>
+      <h1>課題09の解説: データベース(SQLite)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/09-database.md</code></p>
+      <p>
+        アプリにバグがあっても不正なデータが入らないように、<strong>制約を DB に書きます</strong
+        >。契約は課題06と同じで、実現方法が SQL になるだけです。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li>列と「状態ごとの必須/NULL」の表を作る</li>
+          <li><code>MIGRATIONS</code> と <code>migrate</code></li>
+          <li>行を型に変換する <code>toRequest</code></li>
+          <li><code>createOrGet</code> / <code>findById</code></li>
+          <li><code>transition</code> / <code>list</code> / <code>findStale</code></li>
+        </ol>
+      </section>
+      <section>
+        <h2>テーブル定義</h2>
+        <h3>考え方</h3>
+        <p>
+          課題01の「状態ごとの項目」を、<code>CHECK</code> 制約として書き直します。<code
+            >(条件A) = (条件B)</code
+          >
+          は「A と B は同時に真か、同時に偽」です。
+        </p>
+        <details>
+          <summary>コードを見る(答え): MIGRATIONS</summary>
+          <pre><code>/**
+ * マイグレーション(スキーマ変更の履歴)。一度適用したものは書き換えず、変更は新しい番号で追加する。
+ *
+ * 設計メモ:
+ * - STRICT テーブル: 列の型を厳密に検査する(SQLiteは通常、型に緩い)
+ * - CHECK制約: 不正な状態をDBレベルでも防ぐ(アプリのバグの最後の砦)
+ * - idempotency_key の UNIQUE: 冪等性の核。アプリ側のチェックだけでは競合に負ける
+ * - 部分ユニークインデックス: 同じリポジトリに対する処理中の要求を1件に制限する
+ */
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    id: 1,
+    name: 'create_provisioning_requests',
+    sql: `
+      CREATE TABLE provisioning_requests (
+        id               TEXT PRIMARY KEY,
+        idempotency_key  TEXT NOT NULL UNIQUE,
+        request_hash     TEXT NOT NULL,
+        status           TEXT NOT NULL
+                         CHECK (status IN ('PENDING','PROCESSING','SUCCEEDED','FAILED')),
+        owner            TEXT NOT NULL,
+        owner_type       TEXT NOT NULL CHECK (owner_type IN ('user','organization')),
+        repo_name        TEXT NOT NULL,
+        description      TEXT,
+        visibility       TEXT NOT NULL CHECK (visibility IN ('public','private')),
+        auto_init        INTEGER NOT NULL CHECK (auto_init IN (0,1)),
+        topics_json      TEXT NOT NULL CHECK (json_valid(topics_json)),
+        github_repo_id   INTEGER,
+        github_full_name TEXT,
+        github_html_url  TEXT,
+        github_created_at TEXT,
+        warnings_json    TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(warnings_json)),
+        error_code       TEXT,
+        error_message    TEXT,
+        created_at       TEXT NOT NULL,
+        updated_at       TEXT NOT NULL,
+        started_at       TEXT,
+        finished_at      TEXT,
+        CHECK ((status = 'SUCCEEDED') = (github_repo_id IS NOT NULL)),
+        CHECK ((status = 'FAILED') = (error_code IS NOT NULL)),
+        CHECK ((status IN ('PENDING')) = (started_at IS NULL)),
+        CHECK ((status IN ('SUCCEEDED','FAILED')) = (finished_at IS NOT NULL))
+      ) STRICT;
+
+      CREATE INDEX idx_requests_created ON provisioning_requests (created_at DESC, id DESC);
+      CREATE INDEX idx_requests_status_updated ON provisioning_requests (status, updated_at);
+      CREATE UNIQUE INDEX uq_requests_in_flight_repo
+        ON provisioning_requests (owner COLLATE NOCASE, repo_name COLLATE NOCASE)
+        WHERE status IN ('PENDING','PROCESSING');
+    `,
+  },
+];</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li><code>idempotency_key</code> の <code>UNIQUE</code> が冪等性の最後の砦</li>
+          <li>
+            部分ユニークインデックスの
+            <code>WHERE</code>
+            で、処理中の行にだけ一意性を求める。終われば同じリポジトリで再挑戦できる
+          </li>
+          <li>
+            真偽値の型が無いので <code>0/1</code> と <code>CHECK</code>、配列は JSON 文字列と
+            <code>json_valid</code>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>migrate</h2>
+        <h3>考え方</h3>
+        <p>
+          「適用済みの記録を読む →
+          未適用を順に適用して記録する」。適用と記録は同じトランザクションにします。
+        </p>
+        <details>
+          <summary>コードを見る(答え): migrate</summary>
+          <pre><code>/** 未適用のマイグレーションを順に適用する。1件ずつトランザクションで囲む。 */
+export function migrate(
+  db: Database.Database,
+  migrations: readonly Migration[] = MIGRATIONS,
+): number[] {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    ) STRICT;
+  `);
+  const applied = new Set(
+    (db.prepare('SELECT id FROM schema_migrations').all() as { id: number }[]).map((r) =&gt; r.id),
+  );
+  const done: number[] = [];
+  for (const m of [...migrations].sort((a, b) =&gt; a.id - b.id)) {
+    if (applied.has(m.id)) continue;
+    db.transaction(() =&gt; {
+      db.exec(m.sql);
+      db.prepare('INSERT INTO schema_migrations (id, name, applied_at) VALUES (?, ?, ?)').run(
+        m.id,
+        m.name,
+        new Date().toISOString(),
+      );
+    })();
+    done.push(m.id);
+  }
+  return done;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>片方だけ成功する状態を作らない。失敗したら両方取り消される</li>
+          <li><code>[...migrations].sort(...)</code> はコピーを並べ替える(元の配列を変えない)</li>
+        </ul>
+      </section>
+      <section>
+        <h2>行と型の変換</h2>
+        <h3>考え方</h3>
+        <p>
+          DB の行(NULL
+          がありうる)と、ドメインの型(状態ごとに必須)は形が違います。境界の関数1つで変換します。
+        </p>
+        <details>
+          <summary>コードを見る(答え): 補助関数と toRequest</summary>
+          <pre><code>function isUniqueViolation(error: unknown, column: string): boolean {
+  return (
+    error instanceof Error &amp;&amp;
+    (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' &amp;&amp;
+    error.message.includes(column)
+  );
+}
+
+/** すでに PersistenceError ならそのまま、そうでなければ包む(二重に包まない)。 */
+function asPersistenceError(message: string, error: unknown): PersistenceError {
+  return error instanceof PersistenceError ? error : new PersistenceError(message, error);
+}
+
+/** DBの行を、ドメインの判別可能Union型に変換する。status ごとに必須の列を検査する。 */
+function toRequest(row: Row): RepositoryRequest {
+  const base = {
+    id: row.id,
+    idempotencyKey: row.idempotency_key,
+    requestHash: row.request_hash,
+    spec: {
+      owner: row.owner,
+      ownerType: row.owner_type,
+      name: row.repo_name,
+      description: row.description,
+      visibility: row.visibility,
+      autoInit: row.auto_init === 1,
+      topics: JSON.parse(row.topics_json) as string[],
+    },
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+  const need = &lt;T&gt;(value: T | null, column: string): T =&gt; {
+    if (value === null)
+      throw new PersistenceError(`行 ${row.id} の ${column} が NULL です(DB不整合)`);
+    return value;
+  };
+
+  switch (row.status) {
+    case 'PENDING':
+      return { ...base, status: 'PENDING' };
+    case 'PROCESSING':
+      return { ...base, status: 'PROCESSING', startedAt: need(row.started_at, 'started_at') };
+    case 'SUCCEEDED':
+      return {
+        ...base,
+        status: 'SUCCEEDED',
+        startedAt: need(row.started_at, 'started_at'),
+        finishedAt: need(row.finished_at, 'finished_at'),
+        repository: {
+          id: need(row.github_repo_id, 'github_repo_id'),
+          fullName: need(row.github_full_name, 'github_full_name'),
+          htmlUrl: need(row.github_html_url, 'github_html_url'),
+          createdAt: need(row.github_created_at, 'github_created_at'),
+        },
+        warnings: JSON.parse(row.warnings_json) as string[],
+      };
+    case 'FAILED':
+      return {
+        ...base,
+        status: 'FAILED',
+        startedAt: need(row.started_at, 'started_at'),
+        finishedAt: need(row.finished_at, 'finished_at'),
+        error: {
+          code: need(row.error_code, 'error_code'),
+          message: need(row.error_message, 'error_message'),
+        },
+      };
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>need()</code> は「NULL のはずがない列」を取り出し、NULL なら列名つきでエラーにする
+          </li>
+          <li>
+            <code>switch (row.status)</code>
+            で状態ごとのオブジェクトを作ると、必須項目の漏れが型で分かる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>createOrGet と findById</h2>
+        <h3>考え方</h3>
+        <p>
+          「同じキーがあるか →
+          無ければ挿入」をトランザクションで囲みます。処理中の重複は、事前に調べず<strong>挿入して制約違反を受け取る</strong>形にします。
+        </p>
+        <details>
+          <summary>コードを見る(答え): クラスの宣言と getRow</summary>
+          <pre><code>export class SqliteRequestRepository implements RequestRepository {
+  constructor(private readonly db: Database.Database) {}
+
+  private getRow(id: string): Row | undefined {
+    return this.db.prepare('SELECT * FROM provisioning_requests WHERE id = ?').get(id) as
+      Row | undefined;
+  }
+  // ...以下のメソッド
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): createOrGet / findById</summary>
+          <pre><code>async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
+  try {
+    // SELECT → INSERT の間に別の接続が割り込まないよう、トランザクション内で行う。
+    return this.db.transaction(() =&gt; {
+      const existing = this.db
+        .prepare('SELECT * FROM provisioning_requests WHERE idempotency_key = ?')
+        .get(input.idempotencyKey) as Row | undefined;
+      if (existing) return { request: toRequest(existing), created: false };
+
+      try {
+        this.db
+          .prepare(
+            `INSERT INTO provisioning_requests
+             (id, idempotency_key, request_hash, status, owner, owner_type, repo_name, description,
+              visibility, auto_init, topics_json, created_at, updated_at)
+             VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            input.id,
+            input.idempotencyKey,
+            input.requestHash,
+            input.spec.owner,
+            input.spec.ownerType,
+            input.spec.name,
+            input.spec.description,
+            input.spec.visibility,
+            input.spec.autoInit ? 1 : 0,
+            JSON.stringify(input.spec.topics),
+            input.now,
+            input.now,
+          );
+      } catch (error) {
+        if (isUniqueViolation(error, 'provisioning_requests.owner'))
+          throw new InFlightConflictError();
+        throw error;
+      }
+      return { request: toRequest(this.getRow(input.id) as Row), created: true };
+    })();
+  } catch (error) {
+    if (error instanceof InFlightConflictError) throw error;
+    throw asPersistenceError('作成要求の保存に失敗しました', error);
+  }
+}
+
+async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
+  try {
+    const row = this.getRow(id);
+    return row ? toRequest(row) : null;
+  } catch (error) {
+    throw asPersistenceError('作成要求の取得に失敗しました', error);
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>値はすべて <code>?</code> で渡す</li>
+          <li>
+            SQLite のエラーは、意味が分かるもの(<code>InFlightConflictError</code>)に変換し、残りは
+            <code>PersistenceError</code> に包む
+          </li>
+          <li><code>db.transaction(fn)</code> は関数を返す。末尾の <code>()</code> で実行する</li>
+        </ul>
+      </section>
+      <section>
+        <h2>transition / list / findStale</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>UPDATE ... WHERE id = ? AND status = ?</code> が compare-and-set です。更新行数が 0
+          なら、他の処理が先に進めています。
+        </p>
+        <details>
+          <summary>コードを見る(答え): transition</summary>
+          <pre><code>async transition(
+  id: string,
+  from: RequestStatus,
+  target: TransitionTarget,
+): Promise&lt;RepositoryRequest | null&gt; {
+  assertTransition(from, target.to);
+  try {
+    return this.db.transaction(() =&gt; {
+      // WHERE status = from が compare-and-set。条件が合わなければ0行更新になり、他の処理が先に進めたと分かる。
+      let result: Database.RunResult;
+      switch (target.to) {
+        case 'PROCESSING':
+          result = this.db
+            .prepare(
+              `UPDATE provisioning_requests SET status = 'PROCESSING', started_at = ?, updated_at = ?
+               WHERE id = ? AND status = ?`,
+            )
+            .run(target.now, target.now, id, from);
+          break;
+        case 'SUCCEEDED':
+          result = this.db
+            .prepare(
+              `UPDATE provisioning_requests SET status = 'SUCCEEDED', finished_at = ?, updated_at = ?,
+                 github_repo_id = ?, github_full_name = ?, github_html_url = ?, github_created_at = ?,
+                 warnings_json = ?
+               WHERE id = ? AND status = ?`,
+            )
+            .run(
+              target.now,
+              target.now,
+              target.repository.id,
+              target.repository.fullName,
+              target.repository.htmlUrl,
+              target.repository.createdAt,
+              JSON.stringify(target.warnings),
+              id,
+              from,
+            );
+          break;
+        case 'FAILED':
+          result = this.db
+            .prepare(
+              `UPDATE provisioning_requests SET status = 'FAILED', finished_at = ?, updated_at = ?,
+                 error_code = ?, error_message = ?
+               WHERE id = ? AND status = ?`,
+            )
+            .run(target.now, target.now, target.error.code, target.error.message, id, from);
+          break;
+      }
+      if (result.changes === 0) return null;
+      return toRequest(this.getRow(id) as Row);
+    })();
+  } catch (error) {
+    throw asPersistenceError('作成要求の状態更新に失敗しました', error);
+  }
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): list / findStale</summary>
+          <pre><code>async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
+  try {
+    // 値は必ずバインド変数(?)で渡す。文字列連結でSQLを組み立てない(SQLインジェクション対策)。
+    const where = filter.status === undefined ? '' : 'WHERE status = ?';
+    const args = filter.status === undefined ? [] : [filter.status];
+    const total = (
+      this.db
+        .prepare(`SELECT COUNT(*) AS n FROM provisioning_requests ${where}`)
+        .get(...args) as { n: number }
+    ).n;
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM provisioning_requests ${where}
+         ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...args, filter.limit, filter.offset) as Row[];
+    return { items: rows.map(toRequest), total, limit: filter.limit, offset: filter.offset };
+  } catch (error) {
+    throw asPersistenceError('作成要求の一覧取得に失敗しました', error);
+  }
+}
+
+async findStale(
+  statuses: readonly RequestStatus[],
+  olderThan: string,
+): Promise&lt;RepositoryRequest[]&gt; {
+  if (statuses.length === 0) return [];
+  try {
+    const placeholders = statuses.map(() =&gt; '?').join(',');
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM provisioning_requests
+         WHERE status IN (${placeholders}) AND updated_at &lt; ? ORDER BY updated_at ASC`,
+      )
+      .all(...statuses, olderThan) as Row[];
+    return rows.map(toRequest);
+  } catch (error) {
+    throw asPersistenceError('停滞した作成要求の検索に失敗しました', error);
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>assertTransition</code> は <code>try</code> の外。プログラムの間違いを DB
+            障害に見せない
+          </li>
+          <li>動的に作ってよいのは <code>?</code> の個数や固定の句だけ。値は連結しない</li>
+          <li><code>ORDER BY created_at DESC, id DESC</code> で、同じ時刻でも順序が決まる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>'... WHERE id = ' + id</code></td>
+                <td>SQLインジェクション</td>
+              </tr>
+              <tr>
+                <td><code>SELECT</code> で状態を確認してから、条件なしの <code>UPDATE</code></td>
+                <td>先に進んだ別の処理の結果を上書きする</td>
+              </tr>
+              <tr>
+                <td>適用済みのマイグレーションを書き換える</td>
+                <td>既存の DB には反映されず、環境ごとにスキーマがずれる</td>
+              </tr>
+              <tr>
+                <td><code>PersistenceError</code> をさらに包む</td>
+                <td>原因がたどりにくくなる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 09</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>アプリで検証しているのに、DB にも制約を置くのはなぜ?</li>
+          <li><code>changes === 0</code> は何を意味する?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="08-error-handling.html">← 課題08</a><a href="index.html">解説の一覧</a
+        ><a href="10-idempotency.html">課題10 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

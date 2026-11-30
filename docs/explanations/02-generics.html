@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題02の解説: ジェネリクス(Result / Page)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="01-typescript-types.html">← 課題01</a><a href="index.html">解説の一覧</a
+        ><a href="03-async-await.html">課題03 →</a>
+      </nav>
+      <h1>課題02の解説: ジェネリクス(Result / Page)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/02-generics.md</code></p>
+      <p>
+        ジェネリクスは「中身の型を後から決める」仕組みです。<strong>入力の型と出力の型の関係</strong>を型引数で表すのがコツです。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>Result&lt;T, E&gt;</code> を定義する</li>
+          <li><code>ok</code> / <code>err</code> を書く</li>
+          <li><code>map</code> → <code>mapErr</code> → <code>flatMap</code> の順に書く</li>
+          <li><code>unwrapOr</code> / <code>collect</code> / <code>fromPromise</code></li>
+          <li><code>Page&lt;T&gt;</code> と2つの関数</li>
+        </ol>
+      </section>
+      <section>
+        <h2>Result と ok / err</h2>
+        <h3>考え方</h3>
+        <p>
+          課題01の判別可能Unionと同じ形です。判別子は <code>ok</code>(<code>true</code> か
+          <code>false</code>)。
+        </p>
+        <details>
+          <summary>コードを見る(答え): Result / ok / err</summary>
+          <pre><code>/**
+ * 成功(Ok)か失敗(Err)かを「値」として表す型。
+ * 例外と違い、失敗しうることが関数のシグネチャに現れる。
+ */
+export type Result&lt;T, E&gt; =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
+
+export function ok&lt;T&gt;(value: T): Result&lt;T, never&gt; {
+  return { ok: true, value };
+}
+
+export function err&lt;E&gt;(error: E): Result&lt;never, E&gt; {
+  return { ok: false, error };
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>ok</code> は失敗しないので、エラー型は <code>never</code>。<code>never</code>
+            はどの型にも代入できるので、<code>Result&lt;number, never&gt;</code> は
+            <code>Result&lt;number, string&gt;</code> が必要な場所にそのまま渡せる
+          </li>
+          <li>
+            戻り値の型を注釈するのが大事。注釈が無いと
+            <code>ok: boolean</code> のように広く推論され、判別できなくなる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>変換する関数</h2>
+        <h3>考え方</h3>
+        <p>
+          型を先に考えます。<code>map</code> は成功側だけ <code>T → U</code>、<code>mapErr</code>
+          は失敗側だけ <code>E → F</code>、<code>flatMap</code>
+          は「次の処理も失敗しうる」ので失敗の型が <code>E | F</code> になります。
+        </p>
+        <details>
+          <summary>コードを見る(答え): map / mapErr / flatMap / unwrapOr</summary>
+          <pre><code>export function map&lt;T, U, E&gt;(result: Result&lt;T, E&gt;, fn: (value: T) =&gt; U): Result&lt;U, E&gt; {
+  return result.ok ? ok(fn(result.value)) : result;
+}
+
+export function mapErr&lt;T, E, F&gt;(result: Result&lt;T, E&gt;, fn: (error: E) =&gt; F): Result&lt;T, F&gt; {
+  return result.ok ? result : err(fn(result.error));
+}
+
+export function flatMap&lt;T, U, E, F&gt;(
+  result: Result&lt;T, E&gt;,
+  fn: (value: T) =&gt; Result&lt;U, F&gt;,
+): Result&lt;U, E | F&gt; {
+  return result.ok ? fn(result.value) : result;
+}
+
+export function unwrapOr&lt;T, E&gt;(result: Result&lt;T, E&gt;, fallback: T): T {
+  return result.ok ? result.value : fallback;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>result.ok ? ... : result</code> の <code>:</code> 側で
+            <code>result</code>
+            をそのまま返せるのは、そこでは型が「失敗の形」に絞り込まれていて、成功の型に関係しないから
+          </li>
+          <li>
+            <code>map</code> の <code>fn</code> の戻り値を <code>ok()</code> で包み直す。<code
+              >flatMap</code
+            >
+            の <code>fn</code> はもう <code>Result</code> を返すので包まない
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>collect と fromPromise</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>collect</code> は「最初の失敗で打ち切る」ので、途中で <code>return</code> できる
+          <code>for</code> が向いています。<code>fromPromise</code> は例外を値に変える境界です。
+        </p>
+        <details>
+          <summary>コードを見る(答え): collect / fromPromise</summary>
+          <pre><code>/** 最初に見つかったErrを返す。全部Okなら値の配列を返す。 */
+export function collect&lt;T, E&gt;(results: readonly Result&lt;T, E&gt;[]): Result&lt;T[], E&gt; {
+  const values: T[] = [];
+  for (const r of results) {
+    if (!r.ok) return r;
+    values.push(r.value);
+  }
+  return ok(values);
+}
+
+/** 例外を投げうる非同期処理を Result に変換する。 */
+export async function fromPromise&lt;T&gt;(promise: Promise&lt;T&gt;): Promise&lt;Result&lt;T, unknown&gt;&gt; {
+  try {
+    return ok(await promise);
+  } catch (error) {
+    return err(error);
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>if (!r.ok) return r;</code> の後は <code>r</code> が成功の形に絞り込まれ、<code
+              >r.value</code
+            >
+            が使える
+          </li>
+          <li>
+            <code>return ok(await promise)</code> の <code>await</code> は必須。無いと
+            <code>try</code> が例外を捕まえられない
+          </li>
+          <li>
+            エラーの型は <code>unknown</code>。JavaScript は何でも
+            <code>throw</code> できるので、<code>Error</code> と決めつけない
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Page&lt;T&gt;</h2>
+        <h3>考え方</h3>
+        <p>一覧の「中身の型」だけが場面ごとに違うので、そこを型引数にします。</p>
+        <details>
+          <summary>コードを見る(答え): shared/page.ts</summary>
+          <pre><code>/** ページネーション付き一覧の汎用型。 */
+export interface Page&lt;T&gt; {
+  readonly items: readonly T[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+/** 要素の型だけを変換し、ページ情報(total/limit/offset)は保つ。 */
+export function mapPage&lt;T, U&gt;(page: Page&lt;T&gt;, fn: (item: T) =&gt; U): Page&lt;U&gt; {
+  return { ...page, items: page.items.map(fn) };
+}
+
+/** 配列の一部を切り出して Page にする(インメモリ実装で使う)。 */
+export function sliceToPage&lt;T&gt;(all: readonly T[], limit: number, offset: number): Page&lt;T&gt; {
+  return { items: all.slice(offset, offset + limit), total: all.length, limit, offset };
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>{ ...page, items }</code> で、<code>total</code> などを保ったまま
+            <code>items</code> だけ差し替える
+          </li>
+          <li>
+            <code>slice</code> は範囲外でも例外にならず空配列を返すので、境界の
+            <code>if</code> が要らない
+          </li>
+          <li><code>total</code> は切り出す<strong>前</strong>の件数</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>型引数の代わりに <code>any</code></td>
+                <td>呼び出し側で型が消える</td>
+              </tr>
+              <tr>
+                <td><code>ok</code> の戻り値を <code>Result&lt;T, unknown&gt;</code> にする</td>
+                <td>エラー型の指定がある場所に代入できなくなる</td>
+              </tr>
+              <tr>
+                <td><code>total: items.length</code>(切り出し後)</td>
+                <td>次のページがあるか判断できない</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 02</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li><code>Result&lt;T, never&gt;</code> の <code>never</code> は何を表す?</li>
+          <li>例外と <code>Result</code> を、このプロジェクトはどう使い分けている?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="01-typescript-types.html">← 課題01</a><a href="index.html">解説の一覧</a
+        ><a href="03-async-await.html">課題03 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

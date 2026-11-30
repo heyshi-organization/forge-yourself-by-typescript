@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題01の解説: TypeScriptの型(ドメインモデルと状態遷移)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav><a href="index.html">解説の一覧</a><a href="02-generics.html">課題02 →</a></nav>
+      <h1>課題01の解説: TypeScriptの型(ドメインモデルと状態遷移)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/01-typescript-types.md</code></p>
+      <p>
+        この課題の中心は「<strong>ありえないデータを、型で書けなくする</strong>」こと。先に「どの状態が、どのデータを持つか」を表にしてから型にします。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>as const</code> の配列から Union 型を作る</li>
+          <li>状態に関係なく持つ項目の型(<code>RepositorySpec</code> など)を作る</li>
+          <li>状態ごとの型を <code>|</code> でつないで <code>RepositoryRequest</code> を作る</li>
+          <li>状態遷移表と、それを使う小さな関数を書く</li>
+        </ol>
+      </section>
+      <section>
+        <h2>配列から型を作る</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>REQUEST_STATUSES</code> は実行時の値(入力値検証で使う)、<code>RequestStatus</code>
+          は型です。同じ4つを2回手書きすると、片方の直し忘れが起きます。<strong>値を1か所に書き、型はそこから導出</strong>します。
+        </p>
+        <details>
+          <summary>コードを見る(答え): domain/request.ts の型</summary>
+          <pre><code>export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export type Visibility = (typeof VISIBILITIES)[number];
+export type OwnerType = (typeof OWNER_TYPES)[number];</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>as const</code> を付けると、配列の型が
+            <code>string[]</code> ではなく「この4つの文字列の読み取り専用タプル」になる
+          </li>
+          <li>
+            <code>(typeof X)[number]</code> は「配列 X の、どれかの要素の型」。結果は4つの文字列の
+            Union
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>状態ごとの型(判別可能Union)</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>status?:</code> や
+          <code>repository?:</code> のように任意項目を並べた1つの型にすると、「SUCCEEDED なのに
+          repository が無い」データが作れてしまいます。<strong>状態ごとに別の形</strong>を定義して
+          <code>|</code> でつなぎます。
+        </p>
+        <details>
+          <summary>コードを見る(答え): RepositorySpec と GitHubRepositoryInfo</summary>
+          <pre><code>/** GitHubに作ってほしいリポジトリの仕様(入力値検証済み)。 */
+export interface RepositorySpec {
+  readonly owner: string;
+  readonly ownerType: OwnerType;
+  readonly name: string;
+  readonly description: string | null;
+  readonly visibility: Visibility;
+  readonly autoInit: boolean;
+  readonly topics: readonly string[];
+}
+
+/** GitHub上に作成されたリポジトリの情報。 */
+export interface GitHubRepositoryInfo {
+  readonly id: number;
+  readonly fullName: string;
+  readonly htmlUrl: string;
+  /** GitHubが記録した作成日時(ISO 8601)。 */
+  readonly createdAt: string;
+}
+
+/** 利用者に見せてよいエラー情報(内部の詳細は含めない)。 */
+export interface RequestError {
+  readonly code: string;
+  readonly message: string;
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): RepositoryRequest</summary>
+          <pre><code>interface RequestBase {
+  readonly id: string;
+  readonly idempotencyKey: string;
+  /** specのSHA-256。同じIdempotency-Keyで内容が違う要求を検出するために使う。 */
+  readonly requestHash: string;
+  readonly spec: RepositorySpec;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/**
+ * 状態ごとに「持っているはずのフィールド」が変わるので、判別可能なUnion型で表す。
+ * status を絞り込む(narrowing)と、対応するフィールドが型安全に使える。
+ */
+export type RepositoryRequest =
+  | (RequestBase &amp; { readonly status: 'PENDING' })
+  | (RequestBase &amp; { readonly status: 'PROCESSING'; readonly startedAt: string })
+  | (RequestBase &amp; {
+      readonly status: 'SUCCEEDED';
+      readonly startedAt: string;
+      readonly finishedAt: string;
+      readonly repository: GitHubRepositoryInfo;
+      /** 例: topicsの設定に失敗したが、リポジトリ自体は作成済み。 */
+      readonly warnings: readonly string[];
+    })
+  | (RequestBase &amp; {
+      readonly status: 'FAILED';
+      readonly startedAt: string;
+      readonly finishedAt: string;
+      readonly error: RequestError;
+    });</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            共通項目は
+            <code>RequestBase</code> にまとめ、<code>&amp;</code>(交差型)で状態ごとの項目を足す
+          </li>
+          <li>
+            <code>status</code>
+            が各型で違うリテラル型になっているので、<strong>判別子</strong>になる。<code
+              >if (r.status === "SUCCEEDED")</code
+            >
+            の中では <code>r.repository</code> が使える
+          </li>
+          <li><code>RequestBase</code> は外で使わないので <code>export</code> しない</li>
+          <li>
+            <code>readonly</code> は「作った後に書き換えない」という約束をコンパイラに検査させる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>状態遷移と網羅性チェック</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>if</code>
+          を並べる代わりに、「どこからどこへ行けるか」を<strong>表(データ)</strong>にします。関数は表を引くだけになります。
+        </p>
+        <details>
+          <summary>コードを見る(答え): ALLOWED_TRANSITIONS と4つの関数</summary>
+          <pre><code>/** 許可される遷移の一覧。ここに無い遷移はすべて不正。 */
+export const ALLOWED_TRANSITIONS: Readonly&lt;Record&lt;RequestStatus, readonly RequestStatus[]&gt;&gt; = {
+  PENDING: ['PROCESSING'],
+  PROCESSING: ['SUCCEEDED', 'FAILED'],
+  SUCCEEDED: [],
+  FAILED: [],
+};
+
+export function canTransition(from: RequestStatus, to: RequestStatus): boolean {
+  return ALLOWED_TRANSITIONS[from].includes(to);
+}
+
+/** SUCCEEDED / FAILED は終端状態。 */
+export function isTerminal(status: RequestStatus): boolean {
+  return ALLOWED_TRANSITIONS[status].length === 0;
+}
+
+export function assertTransition(from: RequestStatus, to: RequestStatus): void {
+  if (!canTransition(from, to)) throw new InvalidTransitionError(from, to);
+}
+
+/** switch の網羅性チェック用。到達したらコンパイルエラーで気づける。 */
+export function assertNever(value: never): never {
+  throw new Error(`到達不能な値です: ${JSON.stringify(value)}`);
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>Record&lt;RequestStatus, ...&gt;</code>
+            にすると、状態のキーを1つでも書き忘れるとコンパイルエラーになる
+          </li>
+          <li>
+            <code>isTerminal</code>
+            は状態名を並べず「遷移先が0個」で判定する。表を直せば自動で追従する
+          </li>
+          <li>
+            <code>assertNever</code> の引数は <code>never</code>。すべての状態を
+            <code>case</code> で処理した後の <code>default</code> では値の型が
+            <code>never</code> になる。状態を増やして
+            <code>case</code> を忘れると、ここが型エラーになる
+          </li>
+          <li>
+            <code>http/resource.ts</code> は <code>return assertNever(request as never);</code> を
+            <code>return assertNever(request);</code> に直す。型が正しければコンパイルが通る
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>status: string</code> にする</td>
+                <td>絞り込みができず、<code>"SUCESS"</code> のようなタイプミスも通る</td>
+              </tr>
+              <tr>
+                <td>任意項目(<code>?</code>)を並べた1つの <code>interface</code></td>
+                <td>
+                  ありえない組み合わせが作れる。使う側が毎回
+                  <code>undefined</code> を確認することになる
+                </td>
+              </tr>
+              <tr>
+                <td><code>as</code> や <code>!</code> で型エラーを消す</td>
+                <td>型の間違いに気づけなくなる(受け入れ条件でも禁止)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 01
+npm run typecheck</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>判別可能Unionで、<code>status</code> はどんな役割をしている?</li>
+          <li>状態を <code>CANCELLED</code> に増やしたら、コンパイラはどこを教えてくれる?</li>
+        </ul>
+      </section>
+      <nav><a href="index.html">解説の一覧</a><a href="02-generics.html">課題02 →</a></nav>
+    </main>
+  </body>
+</html>

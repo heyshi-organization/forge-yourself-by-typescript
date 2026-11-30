@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題08の解説: エラーハンドリング(分類・リトライ・ログの秘匿)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="07-testing.html">← 課題07</a><a href="index.html">解説の一覧</a
+        ><a href="09-database.html">課題09 →</a>
+      </nav>
+      <h1>課題08の解説: エラーハンドリング(分類・リトライ・ログの秘匿)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/08-error-handling.md</code></p>
+      <p>
+        「何が起きたか分からない値」を、<strong>分類した型</strong>に変えるのが出発点です。分類ができれば、再試行するか・利用者に何を返すかは表引きになります。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>classifyGitHubError</code></li>
+          <li><code>isRetryableGitHubError</code> / <code>toErrorCode</code></li>
+          <li><code>redact.ts</code></li>
+          <li><code>call</code>(タイムアウト+リトライ+ログ)</li>
+          <li><code>provision</code> / <code>reconcile</code></li>
+        </ol>
+      </section>
+      <section>
+        <h2>分類: classifyGitHubError</h2>
+        <h3>考え方</h3>
+        <p>
+          具体的な条件から順に判定し、当てはまったら
+          <code>return</code> します。順番に意味があります(<code>AbortError</code> は
+          <code>status=500</code> が付くので、status より先に名前を見る)。
+        </p>
+        <details>
+          <summary>コードを見る(答え): 補助関数</summary>
+          <pre><code>function isObject(value: unknown): value is Record&lt;string, unknown&gt; {
+  return typeof value === 'object' &amp;&amp; value !== null;
+}
+
+function header(error: HttpErrorLike, name: string): string | undefined {
+  const value = error.response?.headers?.[name];
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+}
+
+/** レート制限で「何ms待てばよいか」を読み取る。分からなければ undefined。 */
+function readRetryAfterMs(error: HttpErrorLike, now: Date): number | undefined {
+  const retryAfter = header(error, 'retry-after');
+  if (retryAfter !== undefined &amp;&amp; /^\d+$/.test(retryAfter)) return Number(retryAfter) * 1000;
+
+  const reset = header(error, 'x-ratelimit-reset');
+  if (reset !== undefined &amp;&amp; /^\d+$/.test(reset)) {
+    return Math.max(0, Number(reset) * 1000 - now.getTime());
+  }
+  return undefined;
+}
+
+function hasAlreadyExistsError(error: HttpErrorLike): boolean {
+  const data = error.response?.data;
+  if (!isObject(data) || !Array.isArray(data.errors)) return false;
+  return data.errors.some(
+    (e) =&gt; isObject(e) &amp;&amp; typeof e.message === 'string' &amp;&amp; /already exists/i.test(e.message),
+  );
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): classifyGitHubError</summary>
+          <pre><code>/**
+ * GitHub/Octokit が投げた「何でもありの unknown」を、アプリが扱える GitHubApiError に分類する。
+ * 想定外の形でも例外を投げず、必ず GitHubApiError を返すこと。
+ */
+export function classifyGitHubError(error: unknown, now: Date = new Date()): GitHubApiError {
+  if (error instanceof GitHubApiError) return error;
+  if (error instanceof TimeoutError) {
+    return new GitHubApiError('timeout', error.message, { cause: error });
+  }
+  if (!isObject(error)) {
+    return new GitHubApiError('unknown', '不明なエラー', { cause: error });
+  }
+
+  // Octokit は AbortError に status=500 を付けて再throwする(RequestError には包まない)。
+  // status で分類する前に、名前で「中断」を判定する。
+  if (error.name === 'AbortError') {
+    return new GitHubApiError(
+      'timeout',
+      typeof error.message === 'string' ? error.message : 'aborted',
+      { cause: error },
+    );
+  }
+
+  const e = error as HttpErrorLike;
+  const message = typeof e.message === 'string' ? e.message : 'GitHub API error';
+  const status = typeof e.status === 'number' ? e.status : undefined;
+  const base = { cause: error, ...(status === undefined ? {} : { status }) };
+
+  if (status === undefined) {
+    // HTTPレスポンスが無い = 接続エラー、または中断
+    return new GitHubApiError('network', message, base);
+  }
+  if (status === 401) return new GitHubApiError('auth', message, base);
+
+  if (status === 403 || status === 429) {
+    const remaining = header(e, 'x-ratelimit-remaining');
+    const isRateLimit =
+      status === 429 ||
+      remaining === '0' ||
+      header(e, 'retry-after') !== undefined ||
+      /rate limit/i.test(message);
+    if (isRateLimit) {
+      const retryAfterMs = readRetryAfterMs(e, now);
+      return new GitHubApiError('rate_limit', message, {
+        ...base,
+        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      });
+    }
+    return new GitHubApiError('permission', message, base);
+  }
+
+  if (status === 404) return new GitHubApiError('not_found', message, base);
+  if (status === 422) {
+    return new GitHubApiError(hasAlreadyExistsError(e) ? 'conflict' : 'rejected', message, base);
+  }
+  if (status &gt;= 500) {
+    // Octokitは接続エラーを status 500 の RequestError に包む。レスポンスが無ければ network 扱い。
+    return new GitHubApiError(e.response === undefined ? 'network' : 'unavailable', message, base);
+  }
+  if (status &gt;= 400) return new GitHubApiError('rejected', message, base);
+  return new GitHubApiError('unknown', message, base);
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li><code>unknown</code> は、<code>isObject</code> のような型ガードで確認してから読む</li>
+          <li>403 は「権限不足」と「レート制限」の両方がある。ヘッダとメッセージで見分ける</li>
+          <li>元のエラーを <code>cause</code> に残す。調査のときに必要</li>
+          <li><code>now</code> を引数にすると、待ち時間の計算をテストできる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>網羅的な switch</h2>
+        <h3>考え方</h3>
+        <p>
+          種類を増やしたときに直し忘れないよう、<code>default</code> を書かずに全部の
+          <code>case</code> を並べます。
+        </p>
+        <details>
+          <summary>コードを見る(答え): isRetryableGitHubError / toErrorCode</summary>
+          <pre><code>/** 再試行してよい失敗か。入力や権限の問題は何度やっても結果は変わらないので再試行しない。 */
+export function isRetryableGitHubError(error: GitHubApiError): boolean {
+  switch (error.kind) {
+    case 'rate_limit':
+    case 'unavailable':
+    case 'network':
+    case 'timeout':
+      return true;
+    case 'auth':
+    case 'permission':
+    case 'conflict':
+    case 'rejected':
+    case 'not_found':
+    case 'unknown':
+      return false;
+  }
+}
+
+/** GitHubの失敗の種類を、利用者に返すエラーコードに対応づける。 */
+export function toErrorCode(kind: GitHubErrorKind): ErrorCode {
+  switch (kind) {
+    case 'auth':
+      return 'GITHUB_AUTH_FAILED';
+    case 'permission':
+      return 'GITHUB_PERMISSION_DENIED';
+    case 'rate_limit':
+      return 'GITHUB_RATE_LIMITED';
+    case 'conflict':
+      return 'REPOSITORY_ALREADY_EXISTS';
+    case 'rejected':
+    case 'not_found':
+      return 'GITHUB_REJECTED';
+    case 'unavailable':
+    case 'network':
+      return 'GITHUB_UNAVAILABLE';
+    case 'timeout':
+      return 'GITHUB_TIMEOUT';
+    case 'unknown':
+      return 'INTERNAL_ERROR';
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>default</code> が無いので、<code>case</code>
+            が足りないと「戻り値を返さない道がある」型エラーになる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>秘密を伏せる: redact</h2>
+        <h3>考え方</h3>
+        <p>
+          2つの方法を重ねます。<strong>値の形</strong>(トークンらしい文字列)と<strong>キー名</strong>(<code
+            >token</code
+          >
+          など)。オブジェクトは再帰でたどります。
+        </p>
+        <details>
+          <summary>コードを見る(答え): パターンと redactString</summary>
+          <pre><code>/** 値そのものが秘密情報の形をしているもの(GitHubのトークン、Bearer、URL内の認証情報)。 */
+const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  /(https?:\/\/)[^\s/@:]+:[^\s/@]+@/g,
+];
+/** キー名から「中身を見ずに隠すべき」と判断するもの。 */
+const SECRET_KEY_PATTERN =
+  /token|secret|password|passwd|authorization|api[-_]?key|cookie|private[-_]?key/i;
+
+export function redactString(value: string): string {
+  return SECRET_VALUE_PATTERNS.reduce(
+    (acc, pattern) =&gt;
+      acc.replace(pattern, (_m, prefix: unknown) =&gt;
+        typeof prefix === 'string' &amp;&amp; prefix.startsWith('http')
+          ? `${prefix}${REDACTED}@`
+          : REDACTED,
+      ),
+    value,
+  );
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): redactSecrets</summary>
+          <pre><code>/**
+ * ログに出す値から秘密情報を除いたコピーを返す(元の値は変更しない)。
+ * - キー名が SECRET_KEY_PATTERN に一致する値は丸ごと隠す
+ * - 文字列は SECRET_VALUE_PATTERNS に一致する部分を隠す
+ * - Error は name / message / stack(を処理したもの)と cause を辿る
+ * - 循環参照と深すぎる階層で止まる
+ */
+export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet&lt;object&gt;()): unknown {
+  if (typeof value === 'string') return redactString(value);
+  if (typeof value !== 'object' || value === null) return value;
+  if (depth &gt;= MAX_DEPTH) return '[TRUNCATED]';
+  if (seen.has(value)) return '[CIRCULAR]';
+  seen.add(value);
+
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: redactString(value.message),
+      ...(value.stack === undefined ? {} : { stack: redactString(value.stack) }),
+      ...(value.cause === undefined ? {} : { cause: redactSecrets(value.cause, depth + 1, seen) }),
+    };
+  }
+  if (Array.isArray(value)) return value.map((v) =&gt; redactSecrets(v, depth + 1, seen));
+
+  const out: Record&lt;string, unknown&gt; = {};
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(v, depth + 1, seen);
+  }
+  return out;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>元の値は変更せず、コピーを作って返す</li>
+          <li>
+            <code>Error</code> の <code>message</code> などは
+            <code>Object.entries</code> に出ないので、先に分岐する
+          </li>
+          <li>
+            <code>seen</code>
+            は訪問済みの記録。この実装は、循環していなくても<strong>同じオブジェクトが2回現れる</strong>と2回目を
+            <code>[CIRCULAR]</code> にする
+          </li>
+          <li>深さの上限があるので、非常に深いデータでも止まる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>共通の呼び出し口: call</h2>
+        <h3>考え方</h3>
+        <p>
+          GitHub
+          を呼ぶたびに同じ処理(タイムアウト・分類・ログ・再試行)が要るので、1つにまとめます。課題03の
+          <code>retry</code> の中で <code>withTimeout</code> を呼ぶ入れ子です。
+        </p>
+        <details>
+          <summary>コードを見る(答え): クラスの宣言とコンストラクタ</summary>
+          <pre><code>/**
+ * タイムアウト・リトライ・「結果が分からない失敗」への対処を持つプロビジョナー。
+ *
+ * 重要な考え方:
+ *   POST(作成)をタイムアウトした後に再試行して「すでに存在する(conflict)」と言われた場合、
+ *   最初のリクエストが実は成功していたのかもしれない。
+ *   その場合は GitHub 上のリポジトリの作成日時を見て、今回の処理で作られたものか判定する。
+ */
+export class ResilientProvisioner implements RepositoryProvisioner {
+  private readonly skewToleranceMs: number;
+
+  constructor(private readonly options: ResilientProvisionerOptions) {
+    this.skewToleranceMs = options.skewToleranceMs ?? 60_000;
+  }
+  // ...以下のメソッド
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): call と toFailure</summary>
+          <pre><code>/** タイムアウト + リトライ + エラー分類 + ログ をまとめた共通の呼び出し口。 */
+private call&lt;T&gt;(
+  operation: string,
+  context: ProvisionContext,
+  fn: (signal: AbortSignal) =&gt; Promise&lt;T&gt;,
+  recover?: (error: GitHubApiError) =&gt; Promise&lt;T | undefined&gt;,
+): Promise&lt;T&gt; {
+  const log = context.logger;
+  return retry(
+    async (attempt) =&gt; {
+      const started = performance.now();
+      try {
+        const value = await withTimeout(fn, this.options.timeoutMs, `GitHub ${operation}`);
+        log.info(
+          {
+            requestId: context.requestId,
+            operation,
+            attempt,
+            outcome: 'ok',
+            durationMs: Math.round(performance.now() - started),
+          },
+          'GitHub API呼び出し成功',
+        );
+        return value;
+      } catch (raw) {
+        const error = classifyGitHubError(raw);
+        log.warn(
+          {
+            requestId: context.requestId,
+            operation,
+            attempt,
+            outcome: 'error',
+            kind: error.kind,
+            status: error.status,
+            durationMs: Math.round(performance.now() - started),
+          },
+          'GitHub API呼び出し失敗',
+        );
+        const recovered = await recover?.(error);
+        if (recovered !== undefined) return recovered;
+        throw error;
+      }
+    },
+    {
+      policy: this.options.retryPolicy,
+      isRetryable: (e) =&gt; e instanceof GitHubApiError &amp;&amp; isRetryableGitHubError(e),
+      delayHintMs: (e) =&gt; (e instanceof GitHubApiError ? e.retryAfterMs : undefined),
+      ...(this.options.sleep ? { sleep: this.options.sleep } : {}),
+      ...(this.options.random ? { random: this.options.random } : {}),
+      onRetry: ({ attempt, delayMs }) =&gt;
+        log.info(
+          { requestId: context.requestId, operation, attempt, delayMs },
+          'GitHub API呼び出しを再試行',
+        ),
+    },
+  );
+}
+
+private toFailure(error: unknown): ProvisionFailure {
+  const inner = error instanceof RetryExhaustedError ? error.lastError : error;
+  if (inner instanceof GitHubApiError) {
+    return { code: toErrorCode(inner.kind), cause: inner };
+  }
+  return { code: 'INTERNAL_ERROR', cause: error };
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>タイムアウトは<strong>1回の試行ごと</strong>に掛かる</li>
+          <li>
+            <code>recover</code>
+            は「この失敗は成功とみなせるか」を呼び出し側が判断するための差し込み口
+          </li>
+          <li>
+            <code>toFailure</code> は
+            <code>RetryExhaustedError</code> の中身を取り出してから分類する
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>provision と reconcile</h2>
+        <h3>考え方</h3>
+        <p>
+          一番大事な考え方:
+          タイムアウトは「失敗」ではなく「<strong>不明</strong>」です。一度でも不明な失敗があれば覚えておき、<code
+            >conflict</code
+          >
+          が返ったときや諦めるときに、実際の状態を確認します。
+        </p>
+        <details>
+          <summary>コードを見る(答え): provision / reconcile</summary>
+          <pre><code>async provision(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
+  let ambiguousSeen = false;
+  try {
+    if (spec.ownerType === 'user') {
+      const login = await this.call('getAuthenticatedLogin', context, (signal) =&gt;
+        this.options.github.getAuthenticatedLogin({ signal }),
+      );
+      if (login.toLowerCase() !== spec.owner.toLowerCase()) {
+        return err({ code: 'OWNER_MISMATCH' });
+      }
+    }
+
+    const repository = await this.call(
+      'createRepository',
+      context,
+      (signal) =&gt; this.options.github.createRepository(spec, { signal }),
+      async (error) =&gt; {
+        ambiguousSeen ||= error.ambiguous;
+        if (error.kind === 'conflict' &amp;&amp; ambiguousSeen) {
+          const existing = await this.lookup(spec, context);
+          if (existing &amp;&amp; this.isCreatedByThisRun(existing, context)) {
+            context.logger.warn(
+              { requestId: context.requestId },
+              '再試行中に conflict を受信。作成日時から、以前の試行で作成済みと判断',
+            );
+            return existing;
+          }
+        }
+        return undefined;
+      },
+    );
+    return ok(await this.finish(spec, repository, context));
+  } catch (error) {
+    const failure = this.toFailure(error);
+    // 結果が分からない失敗で終わった場合、最後に一度だけ「作られていないか」確認する。
+    if (ambiguousSeen &amp;&amp; failure.code !== 'REPOSITORY_ALREADY_EXISTS') {
+      const recovered = await this.tryLookup(spec, context);
+      if (recovered) return ok(await this.finish(spec, recovered, context));
+    }
+    return err(failure);
+  }
+}
+
+async reconcile(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
+  try {
+    const existing = await this.call('getRepository', context, (signal) =&gt;
+      this.options.github.getRepository(spec.owner, spec.name, { signal }),
+    );
+    if (existing === null) return err({ code: 'INTERRUPTED' });
+    if (!this.isCreatedByThisRun(existing, context))
+      return err({ code: 'REPOSITORY_ALREADY_EXISTS' });
+    return ok(await this.finish(spec, existing, context));
+  } catch (error) {
+    return err(this.toFailure(error));
+  }
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): finish と確認用の関数</summary>
+          <pre><code>/** topics を設定する。失敗してもリポジトリ自体は作成済みなので、警告として返す。 */
+private async finish(
+  spec: RepositorySpec,
+  repository: GitHubRepositoryInfo,
+  context: ProvisionContext,
+) {
+  const warnings: string[] = [];
+  if (spec.topics.length &gt; 0) {
+    try {
+      await this.call('replaceTopics', context, (signal) =&gt;
+        this.options.github.replaceTopics(spec.owner, spec.name, spec.topics, { signal }),
+      );
+    } catch (error) {
+      warnings.push('TOPICS_NOT_APPLIED');
+      context.logger.warn(
+        { requestId: context.requestId, err: this.toFailure(error).cause },
+        'topicsの設定に失敗',
+      );
+    }
+  }
+  return { repository, warnings };
+}
+
+private isCreatedByThisRun(repo: GitHubRepositoryInfo, context: ProvisionContext): boolean {
+  return Date.parse(repo.createdAt) &gt;= Date.parse(context.startedAt) - this.skewToleranceMs;
+}
+
+private lookup(spec: RepositorySpec, context: ProvisionContext) {
+  return this.call('getRepository', context, (signal) =&gt;
+    this.options.github.getRepository(spec.owner, spec.name, { signal }),
+  );
+}
+
+private async tryLookup(spec: RepositorySpec, context: ProvisionContext) {
+  try {
+    const repo = await withTimeout(
+      (signal) =&gt; this.options.github.getRepository(spec.owner, spec.name, { signal }),
+      this.options.timeoutMs,
+      'GitHub getRepository',
+    );
+    return repo &amp;&amp; this.isCreatedByThisRun(repo, context) ? repo : null;
+  } catch {
+    return null;
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>例外は外に投げず、必ず <code>Result</code> で返す</li>
+          <li>
+            「今回作ったもの」かは、<code>createdAt</code>
+            が開始時刻(時計のずれの許容分を引く)以降かで判定する
+          </li>
+          <li>
+            topics の失敗は警告にする。リポジトリは作成済みなので、失敗扱いにすると実態とずれる
+          </li>
+          <li>
+            <code>reconcile</code> は<strong>作り直さない</strong>。確認して結果を確定するだけ
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>すべての失敗を再試行する</td>
+                <td>認証エラーを繰り返し、レート制限を悪化させる</td>
+              </tr>
+              <tr>
+                <td>タイムアウト後の <code>conflict</code> をそのまま失敗にする</td>
+                <td>自分で作ったのに「重複」になる</td>
+              </tr>
+              <tr>
+                <td><code>conflict</code> を無条件に成功にする</td>
+                <td>以前からある他のリポジトリを、作成したことにしてしまう</td>
+              </tr>
+              <tr>
+                <td>エラーオブジェクトをそのままログに出す</td>
+                <td>ヘッダのトークンが残りうる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 08</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li><code>ambiguous</code> な失敗とは何か。なぜ特別扱いする?</li>
+          <li>再試行の判断と、利用者向けのコードを分けている理由は?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="07-testing.html">← 課題07</a><a href="index.html">解説の一覧</a
+        ><a href="09-database.html">課題09 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題07の解説: テストを書く(ミューテーション検査)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="06-dependency-injection.html">← 課題06</a><a href="index.html">解説の一覧</a
+        ><a href="08-error-handling.html">課題08 →</a>
+      </nav>
+      <h1>課題07の解説: テストを書く(ミューテーション検査)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/07-testing.md</code></p>
+      <p>
+        良いテストは「<strong>コードが間違っていたら失敗する</strong>」テストです。仕様を1行ずつ読み、「ここが壊れたら、どの値が変わるか」を考えます。
+      </p>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li>仕様の1行を1つのテストにする</li>
+          <li>注入できるもの(<code>sleep</code> / <code>random</code>)を固定する</li>
+          <li>戻り値・回数・引数・投げたエラーを確認する</li>
+          <li>性質(どんな入力でも成り立つこと)を1つ書く</li>
+          <li>見逃したミュータントのヒントを読んで足す</li>
+        </ol>
+      </section>
+      <section>
+        <h2>仕様をテストに変える</h2>
+        <h3>考え方</h3>
+        <p>
+          例: 「最大 <code>maxAttempts</code> 回」→ 常に失敗する
+          <code>fn</code>
+          を渡し、<strong>ちょうど</strong>その回数だけ呼ばれたことを確認する。「元のエラーをそのまま」→
+          <code>toBe(error)</code> で同一のオブジェクトかを確認する。
+        </p>
+        <p>
+          下は解説用に書いたサンプルです。完成形の
+          <code>retry</code> で全部通り、10種類のミュータントをすべて検出することを確認しています。
+        </p>
+        <details>
+          <summary>コードを見る(答え): サンプルのテスト(starter/test/ex07-retry.test.ts)</summary>
+          <pre><code>import { describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
+import { computeBackoffMs, retry, RetryExhaustedError } from '@app/async/retry.js';
+
+const policy = { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 1000 };
+const always = () =&gt; true;
+
+describe('computeBackoffMs', () =&gt; {
+  it('失敗回数が増えると、待ち時間の上限が2倍ずつ増え、maxDelayMs で頭打ちになる', () =&gt; {
+    const delays = [1, 2, 3, 10].map((n) =&gt; computeBackoffMs(n, policy, () =&gt; 0.5));
+    expect(delays).toEqual([50, 100, 200, 500]);
+  });
+
+  it('random が 0 なら 0ms になる(Jitter が効いている)', () =&gt; {
+    expect(computeBackoffMs(3, policy, () =&gt; 0)).toBe(0);
+  });
+
+  it('性質: 結果は常に 0 以上 maxDelayMs 以下の整数', () =&gt; {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 30 }),
+        fc.double({ min: 0, max: 0.999, noNaN: true }),
+        (attempt, r) =&gt; {
+          const ms = computeBackoffMs(attempt, policy, () =&gt; r);
+          expect(Number.isInteger(ms)).toBe(true);
+          expect(ms).toBeGreaterThanOrEqual(0);
+          expect(ms).toBeLessThanOrEqual(policy.maxDelayMs);
+        },
+      ),
+    );
+  });
+});
+
+describe('retry', () =&gt; {
+  it('失敗の後に成功したら、バックオフの時間だけ待って値を返し、onRetry で知らせる', async () =&gt; {
+    const error = new Error('temporary');
+    const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('ok');
+    const sleep = vi.fn(async (_ms: number) =&gt; {});
+    const onRetry = vi.fn();
+
+    await expect(
+      retry(fn, { policy, isRetryable: always, sleep, onRetry, random: () =&gt; 0.5 }),
+    ).resolves.toBe('ok');
+
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(50);
+    expect(onRetry).toHaveBeenCalledWith({ attempt: 1, delayMs: 50, error });
+  });
+
+  it('ちょうど maxAttempts 回で諦め、最後のエラーを持つ RetryExhaustedError を投げる', async () =&gt; {
+    const last = new Error('third');
+    const fn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('first'))
+      .mockRejectedValueOnce(new Error('second'))
+      .mockRejectedValue(last);
+
+    const thrown: unknown = await retry(fn, {
+      policy,
+      isRetryable: always,
+      sleep: async () =&gt; {},
+    }).catch((e: unknown) =&gt; e);
+
+    expect(thrown).toBeInstanceOf(RetryExhaustedError);
+    expect((thrown as RetryExhaustedError).attempts).toBe(3);
+    expect((thrown as RetryExhaustedError).lastError).toBe(last);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('再試行できないエラーは、1回で、元のエラーのまま投げる', async () =&gt; {
+    const error = new Error('fatal');
+    const fn = vi.fn().mockRejectedValue(error);
+
+    await expect(
+      retry(fn, { policy, isRetryable: () =&gt; false, sleep: async () =&gt; {} }),
+    ).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('待ち時間のヒントがあれば、その時間だけ待つ', async () =&gt; {
+    const fn = vi.fn().mockRejectedValueOnce(new Error('limited')).mockResolvedValue('ok');
+    const sleep = vi.fn(async (_ms: number) =&gt; {});
+
+    await retry(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; 700 });
+
+    expect(sleep).toHaveBeenCalledWith(700);
+  });
+
+  it('ヒントが maxDelayMs を超えるなら、待たずに元のエラーを投げる', async () =&gt; {
+    const error = new Error('limited');
+    const fn = vi.fn().mockRejectedValue(error);
+    const sleep = vi.fn(async (_ms: number) =&gt; {});
+
+    await expect(
+      retry(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; 5000 }),
+    ).rejects.toBe(error);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+});</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li><code>mockRejectedValueOnce</code> を重ねると「何回目で成功するか」を作れる</li>
+          <li>
+            <code>toBe</code> は同じオブジェクトか、<code>toEqual</code>
+            は中身が同じか。「ラップしていない」の確認は <code>toBe</code>
+          </li>
+          <li>
+            <code>random: () =&gt; 0.5</code> にすると、待ち時間が計算で予想できる(100×1×0.5=50)
+          </li>
+          <li>
+            <code>expect(...).rejects</code> や <code>resolves</code> は、先頭に
+            <code>await</code> を付ける
+          </li>
+          <li>性質のテストは、特定の値ではなく「範囲・整数」などを確認する</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>呼び出すだけで何も確認しない</td>
+                <td>カバレッジは上がるが、バグを見逃す</td>
+              </tr>
+              <tr>
+                <td><code>toThrow()</code> だけで確認する</td>
+                <td>違うエラーが投げられても通る</td>
+              </tr>
+              <tr>
+                <td>実際に待つ</td>
+                <td>遅くて不安定になる</td>
+              </tr>
+              <tr>
+                <td>「3回以上呼ばれた」と確認する</td>
+                <td>回数が1つ多いバグを見逃す</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code>npm run exercise -- 07</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>カバレッジ100%でも見逃すバグの例を1つ挙げると?</li>
+          <li>このサンプルに無い観点を、自分で1つ足すなら?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="06-dependency-injection.html">← 課題06</a><a href="index.html">解説の一覧</a
+        ><a href="08-error-handling.html">課題08 →</a>
+      </nav>
+    </main>
+  </body>
+</html>
