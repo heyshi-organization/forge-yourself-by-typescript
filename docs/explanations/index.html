@@ -109,6 +109,82 @@
         </div>
       </section>
       <section>
+        <h2>全体のつながり: 層の構造</h2>
+        <figure class="dg">
+          <svg
+            viewBox="50 4 712 411"
+            style="max-width: 712px"
+            role="img"
+            aria-label="上から下へ呼び出す。どの層も、下の層をインターフェース越しに使う。括弧の数字は課題の番号"
+          >
+            <defs>
+              <marker
+                id="ah30"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="675" y1="242" x2="675" y2="262" marker-end="url(#ah30)" />
+            <line class="e" x1="135" y1="242" x2="135" y2="271" marker-end="url(#ah30)" />
+            <line class="e" x1="508" y1="158" x2="594" y2="185" marker-end="url(#ah30)" />
+            <line class="e" x1="302" y1="158" x2="214" y2="185" marker-end="url(#ah30)" />
+            <line class="e" x1="405" y1="74" x2="405" y2="94" marker-end="url(#ah30)" />
+            <rect class="node" x="278" y="14" width="254" height="56" rx="8" />
+            <text x="405" y="33" class="" text-anchor="middle" dominant-baseline="central">
+              HTTP 層
+            </text>
+            <text x="405" y="51" class="" text-anchor="middle" dominant-baseline="central">
+              http/app.ts・http/errors.ts(05)
+            </text>
+            <rect class="node key" x="244" y="98" width="323" height="56" rx="8" />
+            <text x="405" y="117" class="" text-anchor="middle" dominant-baseline="central">
+              サービス
+            </text>
+            <text x="405" y="135" class="" text-anchor="middle" dominant-baseline="central">
+              services/provisioning-service.ts(06・10)
+            </text>
+            <rect class="node" x="60" y="182" width="150" height="56" rx="8" />
+            <text x="135" y="201" class="" text-anchor="middle" dominant-baseline="central">
+              保存先
+            </text>
+            <text x="135" y="219" class="" text-anchor="middle" dominant-baseline="central">
+              db/(06・09)
+            </text>
+            <rect class="node" x="598" y="182" width="153" height="56" rx="8" />
+            <text x="675" y="201" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub 側の処理
+            </text>
+            <text x="675" y="219" class="" text-anchor="middle" dominant-baseline="central">
+              provisioning/(08)
+            </text>
+            <rect class="node" x="60" y="275" width="150" height="38" rx="8" />
+            <text x="135" y="294" class="" text-anchor="middle" dominant-baseline="central">
+              SQLite
+            </text>
+            <rect class="node" x="600" y="266" width="150" height="56" rx="8" />
+            <text x="675" y="285" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub API
+            </text>
+            <text x="675" y="303" class="" text-anchor="middle" dominant-baseline="central">
+              github/(08)
+            </text>
+            <rect class="node dim" x="151" y="367" width="509" height="38" rx="8" />
+            <text x="405" y="386" class="" text-anchor="middle" dominant-baseline="central">
+              全体で使う部品: domain/(01)・shared/(02)・async/(03)・schemas/(04)
+            </text>
+          </svg>
+          <figcaption>
+            上から下へ呼び出す。どの層も、下の層をインターフェース越しに使う。括弧の数字は課題の番号
+          </figcaption>
+        </figure>
+      </section>
+      <section>
         <h2>一覧</h2>
         <div class="table">
           <table>

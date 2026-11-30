@@ -160,65 +160,125 @@
           <code>transition</code>
           が「<strong>確認と更新を、途中で割り込まれずに行う</strong>」こと。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 810 308"
+            style="max-width: 810px"
+            role="img"
+            aria-label="「確認」と「更新」を1つの操作にする(compare-and-set)。同時に来ても、実行権を取れるのは1つだけ"
+          >
+            <defs>
+              <marker
+                id="ah15"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="life" x1="135" y1="44" x2="135" y2="300" />
+            <rect class="node key" x="70" y="8" width="130" height="36" rx="8" />
+            <text x="135" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理A
+            </text>
+            <line class="life" x1="405" y1="44" x2="405" y2="300" />
+            <rect class="node key" x="340" y="8" width="130" height="36" rx="8" />
+            <text x="405" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              リポジトリ
+            </text>
+            <line class="life" x1="675" y1="44" x2="675" y2="300" />
+            <rect class="node key" x="610" y="8" width="130" height="36" rx="8" />
+            <text x="675" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理B
+            </text>
+            <line class="e" x1="139" y1="72" x2="399" y2="72" marker-end="url(#ah15)" />
+            <text x="270" y="61" class="el" text-anchor="middle" dominant-baseline="central">
+              transition(id, 'PENDING', …)
+            </text>
+            <line class="e ok" x1="401" y1="118" x2="141" y2="118" marker-end="url(#ah15)" />
+            <text x="270" y="107" class="el" text-anchor="middle" dominant-baseline="central">
+              PROCESSING にして返す
+            </text>
+            <line class="e" x1="671" y1="164" x2="411" y2="164" marker-end="url(#ah15)" />
+            <text x="540" y="153" class="el" text-anchor="middle" dominant-baseline="central">
+              transition(id, 'PENDING', …)
+            </text>
+            <line class="e bad" x1="409" y1="210" x2="669" y2="210" marker-end="url(#ah15)" />
+            <text x="540" y="199" class="el" text-anchor="middle" dominant-baseline="central">
+              null(もう PENDING ではない)
+            </text>
+            <rect class="node note ok" x="44" y="242" width="182" height="32" rx="6" />
+            <text x="135" y="258" class="" text-anchor="middle" dominant-baseline="central">
+              A だけが GitHub を呼ぶ
+            </text>
+          </svg>
+          <figcaption>
+            「確認」と「更新」を1つの操作にする(compare-and-set)。同時に来ても、実行権を取れるのは1つだけ
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): createOrGet</summary>
-          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(20行目〜)
-async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
-  for (const existing of this.byId.values()) {
-    if (existing.idempotencyKey === input.idempotencyKey)
-      return { request: existing, created: false };
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(20行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">createOrGet</span>(input: <span class="tk-t">NewRequest</span>): <span class="tk-t">Promise</span>&lt;{ request: <span class="tk-t">RepositoryRequest</span>; created: <span class="tk-k">boolean</span> }&gt; {
+  <span class="tk-k">for</span> (<span class="tk-k">const</span> existing <span class="tk-k">of</span> <span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()) {
+    <span class="tk-k">if</span> (existing.idempotencyKey === input.idempotencyKey)
+      <span class="tk-k">return</span> { request: existing, created: <span class="tk-k">false</span> };
   }
-  const sameRepo = [...this.byId.values()].some(
+  <span class="tk-k">const</span> sameRepo = [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()].<span class="tk-f">some</span>(
     (r) =&gt;
-      IN_FLIGHT.includes(r.status) &amp;&amp;
-      r.spec.owner.toLowerCase() === input.spec.owner.toLowerCase() &amp;&amp;
-      r.spec.name.toLowerCase() === input.spec.name.toLowerCase(),
+      <span class="tk-n">IN_FLIGHT</span>.<span class="tk-f">includes</span>(r.status) &amp;&amp;
+      r.spec.owner.<span class="tk-f">toLowerCase</span>() === input.spec.owner.<span class="tk-f">toLowerCase</span>() &amp;&amp;
+      r.spec.name.<span class="tk-f">toLowerCase</span>() === input.spec.name.<span class="tk-f">toLowerCase</span>(),
   );
-  if (sameRepo) throw new InFlightConflictError();
+  <span class="tk-k">if</span> (sameRepo) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">InFlightConflictError</span>();
 
-  const request: RepositoryRequest = {
+  <span class="tk-k">const</span> request: <span class="tk-t">RepositoryRequest</span> = {
     id: input.id,
     idempotencyKey: input.idempotencyKey,
     requestHash: input.requestHash,
     spec: input.spec,
-    status: 'PENDING',
+    status: <span class="tk-s">'PENDING'</span>,
     createdAt: input.now,
     updatedAt: input.now,
   };
-  this.byId.set(request.id, request);
-  return { request, created: true };
+  <span class="tk-k">this</span>.byId.<span class="tk-f">set</span>(request.id, request);
+  <span class="tk-k">return</span> { request, created: <span class="tk-k">true</span> };
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): findById / list</summary>
-          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(46行目〜)
-async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
-  return this.byId.get(id) ?? null;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(46行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findById</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.byId.<span class="tk-f">get</span>(id) ?? <span class="tk-k">null</span>;
 }
 
-// ▼ reference/src/db/in-memory-request-repository.ts(50行目〜)
-async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
-  const all = [...this.byId.values()]
-    .filter((r) =&gt; filter.status === undefined || r.status === filter.status)
-    .sort((a, b) =&gt;
-      a.createdAt === b.createdAt ? (a.id &lt; b.id ? 1 : -1) : a.createdAt &lt; b.createdAt ? 1 : -1,
+<span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(50行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">list</span>(filter: <span class="tk-t">ListFilter</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Page</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt;&gt; {
+  <span class="tk-k">const</span> all = [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()]
+    .<span class="tk-f">filter</span>((r) =&gt; filter.status === <span class="tk-k">undefined</span> || r.status === filter.status)
+    .<span class="tk-f">sort</span>((a, b) =&gt;
+      a.createdAt === b.createdAt ? (a.id &lt; b.id ? <span class="tk-n">1</span> : -<span class="tk-n">1</span>) : a.createdAt &lt; b.createdAt ? <span class="tk-n">1</span> : -<span class="tk-n">1</span>,
     );
-  return sliceToPage(all, filter.limit, filter.offset);
+  <span class="tk-k">return</span> <span class="tk-f">sliceToPage</span>(all, filter.limit, filter.offset);
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): transition / findStale</summary>
-          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(59行目〜)
-async transition(
-  id: string,
-  from: RequestStatus,
-  target: TransitionTarget,
-): Promise&lt;RepositoryRequest | null&gt; {
-  const current = this.byId.get(id);
-  if (!current || current.status !== from) return null;
-  assertTransition(from, target.to);
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(59行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">transition</span>(
+  id: <span class="tk-k">string</span>,
+  <span class="tk-k">from</span>: <span class="tk-t">RequestStatus</span>,
+  target: <span class="tk-t">TransitionTarget</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-k">const</span> current = <span class="tk-k">this</span>.byId.<span class="tk-f">get</span>(id);
+  <span class="tk-k">if</span> (!current || current.status !== <span class="tk-k">from</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>;
+  <span class="tk-f">assertTransition</span>(<span class="tk-k">from</span>, target.to);
 
-  const base = {
+  <span class="tk-k">const</span> base = {
     id: current.id,
     idempotencyKey: current.idempotencyKey,
     requestHash: current.requestHash,
@@ -226,43 +286,43 @@ async transition(
     createdAt: current.createdAt,
     updatedAt: target.now,
   };
-  const startedAt = 'startedAt' in current ? current.startedAt : target.now;
-  let next: RepositoryRequest;
-  switch (target.to) {
-    case 'PROCESSING':
-      next = { ...base, status: 'PROCESSING', startedAt: target.now };
-      break;
-    case 'SUCCEEDED':
+  <span class="tk-k">const</span> startedAt = <span class="tk-s">'startedAt'</span> <span class="tk-k">in</span> current ? current.startedAt : target.now;
+  <span class="tk-k">let</span> next: <span class="tk-t">RepositoryRequest</span>;
+  <span class="tk-k">switch</span> (target.to) {
+    <span class="tk-k">case</span> <span class="tk-s">'PROCESSING'</span>:
+      next = { ...base, status: <span class="tk-s">'PROCESSING'</span>, startedAt: target.now };
+      <span class="tk-k">break</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'SUCCEEDED'</span>:
       next = {
         ...base,
-        status: 'SUCCEEDED',
+        status: <span class="tk-s">'SUCCEEDED'</span>,
         startedAt,
         finishedAt: target.now,
         repository: target.repository,
         warnings: target.warnings,
       };
-      break;
-    case 'FAILED':
+      <span class="tk-k">break</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'FAILED'</span>:
       next = {
         ...base,
-        status: 'FAILED',
+        status: <span class="tk-s">'FAILED'</span>,
         startedAt,
         finishedAt: target.now,
         error: target.error,
       };
-      break;
+      <span class="tk-k">break</span>;
   }
-  this.byId.set(id, next);
-  return next;
+  <span class="tk-k">this</span>.byId.<span class="tk-f">set</span>(id, next);
+  <span class="tk-k">return</span> next;
 }
 
-// ▼ reference/src/db/in-memory-request-repository.ts(106行目〜)
-async findStale(
-  statuses: readonly RequestStatus[],
-  olderThan: string,
-): Promise&lt;RepositoryRequest[]&gt; {
-  return [...this.byId.values()].filter(
-    (r) =&gt; statuses.includes(r.status) &amp;&amp; r.updatedAt &lt; olderThan,
+<span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(106行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findStale</span>(
+  statuses: <span class="tk-k">readonly</span> <span class="tk-t">RequestStatus</span>[],
+  olderThan: <span class="tk-k">string</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>[]&gt; {
+  <span class="tk-k">return</span> [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()].<span class="tk-f">filter</span>(
+    (r) =&gt; statuses.<span class="tk-f">includes</span>(r.status) &amp;&amp; r.updatedAt &lt; olderThan,
   );
 }</code></pre>
         </details>
@@ -293,115 +353,115 @@ async findStale(
         </p>
         <details>
           <summary>コードを見る(答え): get / list / process</summary>
-          <pre><code>// ▼ reference/src/services/provisioning-service.ts(50行目〜)
-async get(id: string): Promise&lt;RepositoryRequest&gt; {
-  const request = await this.deps.requests.findById(id);
-  if (!request) throw new AppError('NOT_FOUND');
-  return request;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(50行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">get</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> request = <span class="tk-k">await</span> <span class="tk-k">this</span>.deps.requests.<span class="tk-f">findById</span>(id);
+  <span class="tk-k">if</span> (!request) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'NOT_FOUND'</span>);
+  <span class="tk-k">return</span> request;
 }
 
-// ▼ reference/src/services/provisioning-service.ts(56行目〜)
-list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
-  return this.deps.requests.list(filter);
+<span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(56行目〜)</span>
+<span class="tk-f">list</span>(filter: <span class="tk-t">ListFilter</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Page</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt;&gt; {
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.deps.requests.<span class="tk-f">list</span>(filter);
 }
 
-// ▼ reference/src/services/provisioning-service.ts(60行目〜)
-/**
+<span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(60行目〜)</span>
+<span class="tk-c">/**
  * PENDING の要求を処理する: PENDING -&gt; PROCESSING -&gt; (GitHub呼び出し) -&gt; SUCCEEDED | FAILED
  * 各遷移は compare-and-set なので、同じ要求を2か所が同時に処理しても二重実行にならない。
- */
-async process(request: RepositoryRequest): Promise&lt;RepositoryRequest&gt; {
-  const { requests, provisioner, clock, logger } = this.deps;
-  const claimed = await requests.transition(request.id, 'PENDING', {
-    to: 'PROCESSING',
-    now: nowIso(clock),
+ */</span>
+<span class="tk-k">async</span> <span class="tk-f">process</span>(request: <span class="tk-t">RepositoryRequest</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> { requests, provisioner, clock, logger } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> claimed = <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(request.id, <span class="tk-s">'PENDING'</span>, {
+    to: <span class="tk-s">'PROCESSING'</span>,
+    now: <span class="tk-f">nowIso</span>(clock),
   });
-  if (!claimed || claimed.status !== 'PROCESSING') {
-    throw new AppError('REQUEST_IN_PROGRESS', { requestId: request.id, retryAfterSeconds: 5 });
+  <span class="tk-k">if</span> (!claimed || claimed.status !== <span class="tk-s">'PROCESSING'</span>) {
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'REQUEST_IN_PROGRESS'</span>, { requestId: request.id, retryAfterSeconds: <span class="tk-n">5</span> });
   }
 
-  const log = logger.child({ requestId: claimed.id });
-  log.info({ owner: claimed.spec.owner, repo: claimed.spec.name }, '要求の処理を開始');
+  <span class="tk-k">const</span> log = logger.<span class="tk-f">child</span>({ requestId: claimed.id });
+  log.<span class="tk-f">info</span>({ owner: claimed.spec.owner, repo: claimed.spec.name }, <span class="tk-s">'要求の処理を開始'</span>);
 
-  let outcome: ProvisionResult;
-  try {
-    outcome = await provisioner.provision(claimed.spec, {
+  <span class="tk-k">let</span> outcome: <span class="tk-t">ProvisionResult</span>;
+  <span class="tk-k">try</span> {
+    outcome = <span class="tk-k">await</span> provisioner.<span class="tk-f">provision</span>(claimed.spec, {
       requestId: claimed.id,
       startedAt: claimed.startedAt,
       logger: log,
     });
-  } catch (error) {
-    // プロビジョナーは例外を投げない契約だが、バグでも要求が PROCESSING のまま残らないようにする
-    outcome = err({ code: 'INTERNAL_ERROR', cause: error });
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-c">// プロビジョナーは例外を投げない契約だが、バグでも要求が PROCESSING のまま残らないようにする</span>
+    outcome = <span class="tk-f">err</span>({ code: <span class="tk-s">'INTERNAL_ERROR'</span>, cause: error });
   }
-  return this.finalize(claimed, outcome);
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">finalize</span>(claimed, outcome);
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): finalize(結果の保存)</summary>
-          <pre><code>// ▼ reference/src/services/provisioning-service.ts(91行目〜)
-/** 結果を保存して終端状態にする。 */
-private async finalize(
-  processing: Extract&lt;RepositoryRequest, { status: 'PROCESSING' }&gt;,
-  outcome: ProvisionResult,
-): Promise&lt;RepositoryRequest&gt; {
-  const { requests, clock, logger } = this.deps;
-  const log = logger.child({ requestId: processing.id });
-  const now = nowIso(clock);
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(91行目〜)</span>
+<span class="tk-c">/** 結果を保存して終端状態にする。 */</span>
+<span class="tk-k">private</span> <span class="tk-k">async</span> <span class="tk-f">finalize</span>(
+  processing: <span class="tk-t">Extract</span>&lt;<span class="tk-t">RepositoryRequest</span>, { status: <span class="tk-s">'PROCESSING'</span> }&gt;,
+  outcome: <span class="tk-t">ProvisionResult</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> { requests, clock, logger } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> log = logger.<span class="tk-f">child</span>({ requestId: processing.id });
+  <span class="tk-k">const</span> now = <span class="tk-f">nowIso</span>(clock);
 
-  try {
-    const saved = outcome.ok
-      ? await requests.transition(processing.id, 'PROCESSING', {
-          to: 'SUCCEEDED',
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> saved = outcome.ok
+      ? <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(processing.id, <span class="tk-s">'PROCESSING'</span>, {
+          to: <span class="tk-s">'SUCCEEDED'</span>,
           now,
           repository: outcome.value.repository,
           warnings: outcome.value.warnings,
         })
-      : await requests.transition(processing.id, 'PROCESSING', {
-          to: 'FAILED',
+      : <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(processing.id, <span class="tk-s">'PROCESSING'</span>, {
+          to: <span class="tk-s">'FAILED'</span>,
           now,
           error: {
             code: outcome.error.code,
-            message: ERROR_CATALOG[outcome.error.code].message,
+            message: <span class="tk-n">ERROR_CATALOG</span>[outcome.error.code].message,
           },
         });
 
-    if (!saved) {
-      // 別の処理(復旧など)が先に終端状態にした。その結果を返す。
-      const latest = await requests.findById(processing.id);
-      if (latest) return latest;
-      throw new AppError('INTERNAL_ERROR', { internalDetail: '要求が消えています' });
+    <span class="tk-k">if</span> (!saved) {
+      <span class="tk-c">// 別の処理(復旧など)が先に終端状態にした。その結果を返す。</span>
+      <span class="tk-k">const</span> latest = <span class="tk-k">await</span> requests.<span class="tk-f">findById</span>(processing.id);
+      <span class="tk-k">if</span> (latest) <span class="tk-k">return</span> latest;
+      <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'INTERNAL_ERROR'</span>, { internalDetail: <span class="tk-s">'要求が消えています'</span> });
     }
 
-    if (outcome.ok) {
-      log.info(
+    <span class="tk-k">if</span> (outcome.ok) {
+      log.<span class="tk-f">info</span>(
         {
           status: saved.status,
           repository: outcome.value.repository.fullName,
           warnings: outcome.value.warnings,
         },
-        '要求の処理が完了',
+        <span class="tk-s">'要求の処理が完了'</span>,
       );
-    } else {
-      const level = outcome.error.code === 'INTERNAL_ERROR' ? 'error' : 'warn';
+    } <span class="tk-k">else</span> {
+      <span class="tk-k">const</span> level = outcome.error.code === <span class="tk-s">'INTERNAL_ERROR'</span> ? <span class="tk-s">'error'</span> : <span class="tk-s">'warn'</span>;
       log[level](
         { status: saved.status, code: outcome.error.code, err: outcome.error.cause },
-        '要求の処理が失敗',
+        <span class="tk-s">'要求の処理が失敗'</span>,
       );
     }
-    return saved;
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    // 最悪のケース: GitHubでは作成できたのに、結果をDBに保存できなかった。
-    // 要求は PROCESSING のまま残り、後の再送または起動時の復旧(reconcile)で解決される。
-    log.error(
+    <span class="tk-k">return</span> saved;
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">AppError</span>) <span class="tk-k">throw</span> error;
+    <span class="tk-c">// 最悪のケース: GitHubでは作成できたのに、結果をDBに保存できなかった。</span>
+    <span class="tk-c">// 要求は PROCESSING のまま残り、後の再送または起動時の復旧(reconcile)で解決される。</span>
+    log.<span class="tk-f">error</span>(
       {
         err: error,
-        githubRepository: outcome.ok ? outcome.value.repository.fullName : undefined,
+        githubRepository: outcome.ok ? outcome.value.repository.fullName : <span class="tk-k">undefined</span>,
       },
-      '処理結果の保存に失敗。要求は PROCESSING のまま残る(復旧処理で解決される)',
+      <span class="tk-s">'処理結果の保存に失敗。要求は PROCESSING のまま残る(復旧処理で解決される)'</span>,
     );
-    throw error;
+    <span class="tk-k">throw</span> error;
   }
 }</code></pre>
         </details>
@@ -426,30 +486,122 @@ private async finalize(
         <h2>Composition Root: buildContainer</h2>
         <h3>考え方</h3>
         <p>「差し替えがあればそれ、無ければ本物を作る」を、依存される側から順に並べます。</p>
+        <figure class="dg">
+          <svg
+            viewBox="0 14 806 402"
+            style="max-width: 806px"
+            role="img"
+            aria-label="矢印の向きに注目。サービスも実装も、インターフェース(点線の箱)に向かう。本物を `new` するのは `composition.ts` だけで、テストは代わりにインメモリ版やスタブを渡す"
+          >
+            <defs>
+              <marker
+                id="ah16"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="579" y1="346" x2="669" y2="290" marker-end="url(#ah16)" />
+            <line class="e" x1="478" y1="346" x2="389" y2="290" marker-end="url(#ah16)" />
+            <line class="e dash" x1="705" y1="244" x2="705" y2="187" marker-end="url(#ah16)" />
+            <line class="e dash" x1="328" y1="244" x2="269" y2="187" marker-end="url(#ah16)" />
+            <line class="e dash" x1="142" y1="244" x2="201" y2="187" marker-end="url(#ah16)" />
+            <line class="e" x1="518" y1="66" x2="638" y2="123" marker-end="url(#ah16)" />
+            <line class="e" x1="422" y1="66" x2="302" y2="123" marker-end="url(#ah16)" />
+            <rect class="node key" x="386" y="24" width="168" height="38" rx="8" />
+            <text x="470" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ProvisioningService
+            </text>
+            <rect class="node dim" x="158" y="127" width="153" height="56" rx="8" />
+            <text x="235" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              RequestRepository
+            </text>
+            <text x="235" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              (インターフェース)
+            </text>
+            <rect class="node dim" x="614" y="127" width="182" height="56" rx="8" />
+            <text x="705" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              RepositoryProvisioner
+            </text>
+            <text x="705" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              (インターフェース)
+            </text>
+            <rect class="node" x="10" y="248" width="214" height="38" rx="8" />
+            <text x="118" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              InMemoryRequestRepository
+            </text>
+            <rect class="node" x="253" y="248" width="198" height="38" rx="8" />
+            <text x="352" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              SqliteRequestRepository
+            </text>
+            <rect class="node" x="618" y="248" width="175" height="38" rx="8" />
+            <text x="705" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              ResilientProvisioner
+            </text>
+            <rect class="node key" x="450" y="350" width="157" height="56" rx="8" />
+            <text x="529" y="369" class="" text-anchor="middle" dominant-baseline="central">
+              composition.ts
+            </text>
+            <text x="529" y="387" class="" text-anchor="middle" dominant-baseline="central">
+              ここでだけ new する
+            </text>
+            <text x="362" y="83" class="el" text-anchor="middle" dominant-baseline="central">
+              使う
+            </text>
+            <text x="578" y="83" class="el" text-anchor="middle" dominant-baseline="central">
+              使う
+            </text>
+            <text x="172" y="204" class="el" text-anchor="middle" dominant-baseline="central">
+              実装
+            </text>
+            <text x="298" y="204" class="el" text-anchor="middle" dominant-baseline="central">
+              実装
+            </text>
+            <text x="713" y="215" class="el" text-anchor="start" dominant-baseline="central">
+              実装
+            </text>
+            <text x="434" y="307" class="el" text-anchor="middle" dominant-baseline="central">
+              new
+            </text>
+            <text x="624" y="307" class="el" text-anchor="middle" dominant-baseline="central">
+              new
+            </text>
+          </svg>
+          <figcaption>
+            矢印の向きに注目。サービスも実装も、インターフェース(点線の箱)に向かう。本物を
+            <code>new</code> するのは
+            <code>composition.ts</code> だけで、テストは代わりにインメモリ版やスタブを渡す
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): buildContainer と createGitHubClient</summary>
-          <pre><code>// ▼ reference/src/composition.ts(41行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/composition.ts(41行目〜)</span>
+<span class="tk-c">/**
  * Composition Root: 依存関係を組み立てる唯一の場所。
  * 他のファイルは `new` で具体的な実装を作らず、必要なものを引数で受け取る。
- */
-export function buildContainer(config: AppConfig, overrides: Overrides = {}): Container {
-  const logger = overrides.logger ?? createLogger(config.logLevel);
-  const clock = overrides.clock ?? systemClock;
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildContainer</span>(config: <span class="tk-t">AppConfig</span>, overrides: <span class="tk-t">Overrides</span> = {}): <span class="tk-t">Container</span> {
+  <span class="tk-k">const</span> logger = overrides.logger ?? <span class="tk-f">createLogger</span>(config.logLevel);
+  <span class="tk-k">const</span> clock = overrides.clock ?? systemClock;
 
-  const db = overrides.requests ? null : openDatabase(config.dbPath);
-  const requests = overrides.requests ?? new SqliteRequestRepository(db as Database.Database);
+  <span class="tk-k">const</span> db = overrides.requests ? <span class="tk-k">null</span> : <span class="tk-f">openDatabase</span>(config.dbPath);
+  <span class="tk-k">const</span> requests = overrides.requests ?? <span class="tk-k">new</span> <span class="tk-t">SqliteRequestRepository</span>(db <span class="tk-k">as</span> <span class="tk-t">Database</span>.<span class="tk-t">Database</span>);
 
-  const provisioner =
+  <span class="tk-k">const</span> provisioner =
     overrides.provisioner ??
-    new ResilientProvisioner({
-      github: overrides.github ?? createGitHubClient(config, clock),
+    <span class="tk-k">new</span> <span class="tk-t">ResilientProvisioner</span>({
+      github: overrides.github ?? <span class="tk-f">createGitHubClient</span>(config, clock),
       timeoutMs: config.githubTimeoutMs,
-      retryPolicy: { maxAttempts: config.githubMaxAttempts, baseDelayMs: 500, maxDelayMs: 10_000 },
+      retryPolicy: { maxAttempts: config.githubMaxAttempts, baseDelayMs: <span class="tk-n">500</span>, maxDelayMs: <span class="tk-n">10_000</span> },
       ...(overrides.sleep ? { sleep: overrides.sleep } : {}),
     });
 
-  const service = new ProvisioningService({
+  <span class="tk-k">const</span> service = <span class="tk-k">new</span> <span class="tk-t">ProvisioningService</span>({
     requests,
     provisioner,
     clock,
@@ -457,24 +609,24 @@ export function buildContainer(config: AppConfig, overrides: Overrides = {}): Co
     logger,
     leaseMs: config.processingLeaseMs,
   });
-  const app = buildApp({ service, logger });
+  <span class="tk-k">const</span> app = <span class="tk-f">buildApp</span>({ service, logger });
 
-  return {
+  <span class="tk-k">return</span> {
     app,
     service,
     db,
-    async close() {
-      await app.close();
-      db?.close();
+    <span class="tk-k">async</span> <span class="tk-f">close</span>() {
+      <span class="tk-k">await</span> app.<span class="tk-f">close</span>();
+      db?.<span class="tk-f">close</span>();
     },
   };
 }
 
-// ▼ reference/src/composition.ts(82行目〜)
-function createGitHubClient(config: AppConfig, clock: Clock): GitHubClient {
-  return config.githubClient === 'fake'
-    ? new FakeGitHubClient({ clock, simulateByName: true })
-    : new OctokitGitHubClient({ token: config.githubToken ?? '' });
+<span class="tk-c">// ▼ reference/src/composition.ts(82行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">createGitHubClient</span>(config: <span class="tk-t">AppConfig</span>, clock: <span class="tk-t">Clock</span>): <span class="tk-t">GitHubClient</span> {
+  <span class="tk-k">return</span> config.githubClient === <span class="tk-s">'fake'</span>
+    ? <span class="tk-k">new</span> <span class="tk-t">FakeGitHubClient</span>({ clock, simulateByName: <span class="tk-k">true</span> })
+    : <span class="tk-k">new</span> <span class="tk-t">OctokitGitHubClient</span>({ token: config.githubToken ?? <span class="tk-s">''</span> });
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -521,7 +673,7 @@ function createGitHubClient(config: AppConfig, clock: Clock): GitHubClient {
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 06</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 06</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>

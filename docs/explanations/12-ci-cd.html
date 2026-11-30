@@ -93,43 +93,110 @@
           下は解説用のサンプルです。<code>check-workflows.mjs</code>(<code>--require-quality-steps</code>)に合格することを確認しています。GitHub
           上では実行していません。SHA は、このリポジトリの <code>ci.yml</code> と同じ値です。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="-11 5 846 187"
+            style="max-width: 846px"
+            role="img"
+            aria-label="速く終わる検査を先に置く。どれかが失敗したら PR を止める。必須チェックに設定して、初めてゲートになる"
+          >
+            <defs>
+              <marker
+                id="ah29"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e dash" x1="590" y1="66" x2="460" y2="140" marker-end="url(#ah29)" />
+            <line class="e dash" x1="363" y1="66" x2="407" y2="140" marker-end="url(#ah29)" />
+            <line class="e" x1="689" y1="43" x2="711" y2="43" marker-end="url(#ah29)" />
+            <line class="e" x1="549" y1="43" x2="571" y2="43" marker-end="url(#ah29)" />
+            <line class="e" x1="411" y1="43" x2="431" y2="43" marker-end="url(#ah29)" />
+            <line class="e" x1="269" y1="43" x2="289" y2="43" marker-end="url(#ah29)" />
+            <line class="e" x1="145" y1="43" x2="151" y2="43" marker-end="url(#ah29)" />
+            <rect class="node" x="-1" y="15" width="143" height="56" rx="8" />
+            <text x="70" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              npm ci
+            </text>
+            <text x="70" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              --ignore-scripts
+            </text>
+            <rect class="node" x="155" y="24" width="110" height="38" rx="8" />
+            <text x="210" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              lint
+            </text>
+            <rect class="node" x="293" y="24" width="114" height="38" rx="8" />
+            <text x="350" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              format:check
+            </text>
+            <rect class="node" x="435" y="24" width="110" height="38" rx="8" />
+            <text x="490" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              typecheck
+            </text>
+            <rect class="node" x="575" y="24" width="110" height="38" rx="8" />
+            <text x="630" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              test
+            </text>
+            <rect class="node" x="715" y="15" width="110" height="56" rx="8" />
+            <text x="770" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              npm audit
+            </text>
+            <text x="770" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              High 以上
+            </text>
+            <rect class="node bad" x="268" y="144" width="303" height="38" rx="8" />
+            <text x="420" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              どれかが失敗 → PR を止める(必須チェック)
+            </text>
+          </svg>
+          <figcaption>
+            速く終わる検査を先に置く。どれかが失敗したら PR
+            を止める。必須チェックに設定して、初めてゲートになる
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): サンプル(starter/ci/ci.yml)</summary>
-          <pre><code>name: Learner CI
+          <pre><code class="language-yaml"><span class="tk-k">name</span>: Learner CI
 
-on:
-  pull_request:
-  push:
-    branches: [main]
+<span class="tk-k">on</span>:
+  <span class="tk-k">pull_request</span>:
+  <span class="tk-k">push</span>:
+    <span class="tk-k">branches</span>: [main]
 
-# トップレベルは権限なし。必要な権限は job に付ける
-permissions: {}
+<span class="tk-c"># トップレベルは権限なし。必要な権限は job に付ける</span>
+<span class="tk-k">permissions</span>: {}
 
-# 同じブランチの古い実行はキャンセルする
-concurrency:
-  group: learner-ci-${{ github.ref }}
-  cancel-in-progress: true
+<span class="tk-c"># 同じブランチの古い実行はキャンセルする</span>
+<span class="tk-k">concurrency</span>:
+  <span class="tk-k">group</span>: learner-ci-${{ github.ref }}
+  <span class="tk-k">cancel-in-progress</span>: true
 
-jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm audit --omit=dev --audit-level=high</code></pre>
+<span class="tk-k">jobs</span>:
+  <span class="tk-k">build</span>:
+    <span class="tk-k">runs-on</span>: ubuntu-24.04
+    <span class="tk-k">timeout-minutes</span>: 15
+    <span class="tk-k">permissions</span>:
+      <span class="tk-k">contents</span>: read
+    <span class="tk-k">steps</span>:
+      - <span class="tk-k">uses</span>: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 <span class="tk-c"># v7.0.1</span>
+        <span class="tk-k">with</span>:
+          <span class="tk-k">persist-credentials</span>: false
+      - <span class="tk-k">uses</span>: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 <span class="tk-c"># v7.1.0</span>
+        <span class="tk-k">with</span>:
+          <span class="tk-k">node-version-file</span>: .nvmrc
+          <span class="tk-k">cache</span>: npm
+      - <span class="tk-k">run</span>: npm ci --ignore-scripts
+      - <span class="tk-k">run</span>: npm run lint
+      - <span class="tk-k">run</span>: npm run format:check
+      - <span class="tk-k">run</span>: npm run typecheck
+      - <span class="tk-k">run</span>: npm test
+      - <span class="tk-k">run</span>: npm audit --omit=dev --audit-level=high</code></pre>
         </details>
         <h3>書き方のポイント</h3>
         <ul>
@@ -183,7 +250,7 @@ jobs:
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 12
+        <pre><code class="language-bash">npm run exercise -- 12
 node scripts/check-workflows.mjs starter/ci --require-quality-steps</code></pre>
       </section>
       <section>

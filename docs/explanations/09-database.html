@@ -121,8 +121,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): MIGRATIONS</summary>
-          <pre><code>// ▼ reference/src/db/migrations.ts(10行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/migrations.ts(10行目〜)</span>
+<span class="tk-c">/**
  * マイグレーション(スキーマ変更の履歴)。一度適用したものは書き換えず、変更は新しい番号で追加する。
  *
  * 設計メモ:
@@ -130,12 +130,12 @@
  * - CHECK制約: 不正な状態をDBレベルでも防ぐ(アプリのバグの最後の砦)
  * - idempotency_key の UNIQUE: 冪等性の核。アプリ側のチェックだけでは競合に負ける
  * - 部分ユニークインデックス: 同じリポジトリに対する処理中の要求を1件に制限する
- */
-export const MIGRATIONS: readonly Migration[] = [
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-n">MIGRATIONS</span>: <span class="tk-k">readonly</span> <span class="tk-t">Migration</span>[] = [
   {
-    id: 1,
-    name: 'create_provisioning_requests',
-    sql: `
+    id: <span class="tk-n">1</span>,
+    name: <span class="tk-s">'create_provisioning_requests'</span>,
+    sql: <span class="tk-s">`
       CREATE TABLE provisioning_requests (
         id               TEXT PRIMARY KEY,
         idempotency_key  TEXT NOT NULL UNIQUE,
@@ -171,7 +171,7 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX uq_requests_in_flight_repo
         ON provisioning_requests (owner COLLATE NOCASE, repo_name COLLATE NOCASE)
         WHERE status IN ('PENDING','PROCESSING');
-    `,
+    `</span>,
   },
 ];</code></pre>
         </details>
@@ -198,36 +198,36 @@ export const MIGRATIONS: readonly Migration[] = [
         </p>
         <details>
           <summary>コードを見る(答え): migrate</summary>
-          <pre><code>// ▼ reference/src/db/migrations.ts(63行目〜)
-/** 未適用のマイグレーションを順に適用する。1件ずつトランザクションで囲む。 */
-export function migrate(
-  db: Database.Database,
-  migrations: readonly Migration[] = MIGRATIONS,
-): number[] {
-  db.exec(`
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/migrations.ts(63行目〜)</span>
+<span class="tk-c">/** 未適用のマイグレーションを順に適用する。1件ずつトランザクションで囲む。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">migrate</span>(
+  db: <span class="tk-t">Database</span>.<span class="tk-t">Database</span>,
+  migrations: <span class="tk-k">readonly</span> <span class="tk-t">Migration</span>[] = <span class="tk-n">MIGRATIONS</span>,
+): <span class="tk-k">number</span>[] {
+  db.<span class="tk-f">exec</span>(<span class="tk-s">`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
       applied_at TEXT NOT NULL
     ) STRICT;
-  `);
-  const applied = new Set(
-    (db.prepare('SELECT id FROM schema_migrations').all() as { id: number }[]).map((r) =&gt; r.id),
+  `</span>);
+  <span class="tk-k">const</span> applied = <span class="tk-k">new</span> <span class="tk-t">Set</span>(
+    (db.<span class="tk-f">prepare</span>(<span class="tk-s">'SELECT id FROM schema_migrations'</span>).<span class="tk-f">all</span>() <span class="tk-k">as</span> { id: <span class="tk-k">number</span> }[]).<span class="tk-f">map</span>((r) =&gt; r.id),
   );
-  const done: number[] = [];
-  for (const m of [...migrations].sort((a, b) =&gt; a.id - b.id)) {
-    if (applied.has(m.id)) continue;
-    db.transaction(() =&gt; {
-      db.exec(m.sql);
-      db.prepare('INSERT INTO schema_migrations (id, name, applied_at) VALUES (?, ?, ?)').run(
+  <span class="tk-k">const</span> done: <span class="tk-k">number</span>[] = [];
+  <span class="tk-k">for</span> (<span class="tk-k">const</span> m <span class="tk-k">of</span> [...migrations].<span class="tk-f">sort</span>((a, b) =&gt; a.id - b.id)) {
+    <span class="tk-k">if</span> (applied.<span class="tk-f">has</span>(m.id)) <span class="tk-k">continue</span>;
+    db.<span class="tk-f">transaction</span>(() =&gt; {
+      db.<span class="tk-f">exec</span>(m.sql);
+      db.<span class="tk-f">prepare</span>(<span class="tk-s">'INSERT INTO schema_migrations (id, name, applied_at) VALUES (?, ?, ?)'</span>).<span class="tk-f">run</span>(
         m.id,
         m.name,
-        new Date().toISOString(),
+        <span class="tk-k">new</span> <span class="tk-t">Date</span>().<span class="tk-f">toISOString</span>(),
       );
     })();
-    done.push(m.id);
+    done.<span class="tk-f">push</span>(m.id);
   }
-  return done;
+  <span class="tk-k">return</span> done;
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -243,27 +243,86 @@ export function migrate(
           DB の行(NULL
           がありうる)と、ドメインの型(状態ごとに必須)は形が違います。境界の関数1つで変換します。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="9 5 628 196"
+            style="max-width: 628px"
+            role="img"
+            aria-label="DB の行と、ドメインの型は形が違う。変換は境界の関数1つに閉じ込める"
+          >
+            <defs>
+              <marker
+                id="ah22"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e bad" x1="330" y1="75" x2="330" y2="131" marker-end="url(#ah22)" />
+            <line class="e" x1="416" y1="43" x2="469" y2="43" marker-end="url(#ah22)" />
+            <line class="e" x1="205" y1="43" x2="244" y2="43" marker-end="url(#ah22)" />
+            <rect class="node" x="19" y="15" width="182" height="56" rx="8" />
+            <text x="110" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              DB の行
+            </text>
+            <text x="110" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              snake_case・NULL あり
+            </text>
+            <rect class="node key" x="248" y="15" width="165" height="56" rx="8" />
+            <text x="330" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              toRequest
+            </text>
+            <text x="330" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              switch (row.status)
+            </text>
+            <rect class="node ok" x="473" y="15" width="153" height="56" rx="8" />
+            <text x="550" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              RepositoryRequest
+            </text>
+            <text x="550" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              判別可能Union
+            </text>
+            <rect class="node bad" x="255" y="135" width="150" height="56" rx="8" />
+            <text x="330" y="154" class="" text-anchor="middle" dominant-baseline="central">
+              PersistenceError
+            </text>
+            <text x="330" y="172" class="" text-anchor="middle" dominant-baseline="central">
+              必須の列が NULL
+            </text>
+            <text x="338" y="103" class="el" text-anchor="start" dominant-baseline="central">
+              need() が NULL を見つけた
+            </text>
+          </svg>
+          <figcaption>
+            DB の行と、ドメインの型は形が違う。変換は境界の関数1つに閉じ込める
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): 補助関数と toRequest</summary>
-          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(40行目〜)
-function isUniqueViolation(error: unknown, column: string): boolean {
-  return (
-    error instanceof Error &amp;&amp;
-    (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' &amp;&amp;
-    error.message.includes(column)
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(40行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">isUniqueViolation</span>(error: <span class="tk-k">unknown</span>, column: <span class="tk-k">string</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">return</span> (
+    error <span class="tk-k">instanceof</span> <span class="tk-t">Error</span> &amp;&amp;
+    (error <span class="tk-k">as</span> { code?: <span class="tk-k">string</span> }).code === <span class="tk-s">'SQLITE_CONSTRAINT_UNIQUE'</span> &amp;&amp;
+    error.message.<span class="tk-f">includes</span>(column)
   );
 }
 
-// ▼ reference/src/db/sqlite-request-repository.ts(48行目〜)
-/** すでに PersistenceError ならそのまま、そうでなければ包む(二重に包まない)。 */
-function asPersistenceError(message: string, error: unknown): PersistenceError {
-  return error instanceof PersistenceError ? error : new PersistenceError(message, error);
+<span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(48行目〜)</span>
+<span class="tk-c">/** すでに PersistenceError ならそのまま、そうでなければ包む(二重に包まない)。 */</span>
+<span class="tk-k">function</span> <span class="tk-f">asPersistenceError</span>(message: <span class="tk-k">string</span>, error: <span class="tk-k">unknown</span>): <span class="tk-t">PersistenceError</span> {
+  <span class="tk-k">return</span> error <span class="tk-k">instanceof</span> <span class="tk-t">PersistenceError</span> ? error : <span class="tk-k">new</span> <span class="tk-t">PersistenceError</span>(message, error);
 }
 
-// ▼ reference/src/db/sqlite-request-repository.ts(53行目〜)
-/** DBの行を、ドメインの判別可能Union型に変換する。status ごとに必須の列を検査する。 */
-function toRequest(row: Row): RepositoryRequest {
-  const base = {
+<span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(53行目〜)</span>
+<span class="tk-c">/** DBの行を、ドメインの判別可能Union型に変換する。status ごとに必須の列を検査する。 */</span>
+<span class="tk-k">function</span> <span class="tk-f">toRequest</span>(row: <span class="tk-t">Row</span>): <span class="tk-t">RepositoryRequest</span> {
+  <span class="tk-k">const</span> base = {
     id: row.id,
     idempotencyKey: row.idempotency_key,
     requestHash: row.request_hash,
@@ -273,46 +332,46 @@ function toRequest(row: Row): RepositoryRequest {
       name: row.repo_name,
       description: row.description,
       visibility: row.visibility,
-      autoInit: row.auto_init === 1,
-      topics: JSON.parse(row.topics_json) as string[],
+      autoInit: row.auto_init === <span class="tk-n">1</span>,
+      topics: <span class="tk-n">JSON</span>.<span class="tk-f">parse</span>(row.topics_json) <span class="tk-k">as</span> <span class="tk-k">string</span>[],
     },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-  const need = &lt;T&gt;(value: T | null, column: string): T =&gt; {
-    if (value === null)
-      throw new PersistenceError(`行 ${row.id} の ${column} が NULL です(DB不整合)`);
-    return value;
+  <span class="tk-k">const</span> need = &lt;<span class="tk-t">T</span>&gt;(value: <span class="tk-t">T</span> | <span class="tk-k">null</span>, column: <span class="tk-k">string</span>): <span class="tk-t">T</span> =&gt; {
+    <span class="tk-k">if</span> (value === <span class="tk-k">null</span>)
+      <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">PersistenceError</span>(<span class="tk-s">`行 ${row.id} の ${column} が NULL です(DB不整合)`</span>);
+    <span class="tk-k">return</span> value;
   };
 
-  switch (row.status) {
-    case 'PENDING':
-      return { ...base, status: 'PENDING' };
-    case 'PROCESSING':
-      return { ...base, status: 'PROCESSING', startedAt: need(row.started_at, 'started_at') };
-    case 'SUCCEEDED':
-      return {
+  <span class="tk-k">switch</span> (row.status) {
+    <span class="tk-k">case</span> <span class="tk-s">'PENDING'</span>:
+      <span class="tk-k">return</span> { ...base, status: <span class="tk-s">'PENDING'</span> };
+    <span class="tk-k">case</span> <span class="tk-s">'PROCESSING'</span>:
+      <span class="tk-k">return</span> { ...base, status: <span class="tk-s">'PROCESSING'</span>, startedAt: <span class="tk-f">need</span>(row.started_at, <span class="tk-s">'started_at'</span>) };
+    <span class="tk-k">case</span> <span class="tk-s">'SUCCEEDED'</span>:
+      <span class="tk-k">return</span> {
         ...base,
-        status: 'SUCCEEDED',
-        startedAt: need(row.started_at, 'started_at'),
-        finishedAt: need(row.finished_at, 'finished_at'),
+        status: <span class="tk-s">'SUCCEEDED'</span>,
+        startedAt: <span class="tk-f">need</span>(row.started_at, <span class="tk-s">'started_at'</span>),
+        finishedAt: <span class="tk-f">need</span>(row.finished_at, <span class="tk-s">'finished_at'</span>),
         repository: {
-          id: need(row.github_repo_id, 'github_repo_id'),
-          fullName: need(row.github_full_name, 'github_full_name'),
-          htmlUrl: need(row.github_html_url, 'github_html_url'),
-          createdAt: need(row.github_created_at, 'github_created_at'),
+          id: <span class="tk-f">need</span>(row.github_repo_id, <span class="tk-s">'github_repo_id'</span>),
+          fullName: <span class="tk-f">need</span>(row.github_full_name, <span class="tk-s">'github_full_name'</span>),
+          htmlUrl: <span class="tk-f">need</span>(row.github_html_url, <span class="tk-s">'github_html_url'</span>),
+          createdAt: <span class="tk-f">need</span>(row.github_created_at, <span class="tk-s">'github_created_at'</span>),
         },
-        warnings: JSON.parse(row.warnings_json) as string[],
+        warnings: <span class="tk-n">JSON</span>.<span class="tk-f">parse</span>(row.warnings_json) <span class="tk-k">as</span> <span class="tk-k">string</span>[],
       };
-    case 'FAILED':
-      return {
+    <span class="tk-k">case</span> <span class="tk-s">'FAILED'</span>:
+      <span class="tk-k">return</span> {
         ...base,
-        status: 'FAILED',
-        startedAt: need(row.started_at, 'started_at'),
-        finishedAt: need(row.finished_at, 'finished_at'),
+        status: <span class="tk-s">'FAILED'</span>,
+        startedAt: <span class="tk-f">need</span>(row.started_at, <span class="tk-s">'started_at'</span>),
+        finishedAt: <span class="tk-f">need</span>(row.finished_at, <span class="tk-s">'finished_at'</span>),
         error: {
-          code: need(row.error_code, 'error_code'),
-          message: need(row.error_message, 'error_message'),
+          code: <span class="tk-f">need</span>(row.error_code, <span class="tk-s">'error_code'</span>),
+          message: <span class="tk-f">need</span>(row.error_message, <span class="tk-s">'error_message'</span>),
         },
       };
   }
@@ -336,41 +395,121 @@ function toRequest(row: Row): RepositoryRequest {
           「同じキーがあるか →
           無ければ挿入」をトランザクションで囲みます。処理中の重複は、事前に調べず<strong>挿入して制約違反を受け取る</strong>形にします。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="3 10 575 379"
+            style="max-width: 575px"
+            role="img"
+            aria-label="確認と挿入を1つのトランザクションにする。処理中の重複は、先に調べずに制約違反として受け取る"
+          >
+            <defs>
+              <marker
+                id="ah23"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="125" y1="305" x2="125" y2="319" marker-end="url(#ah23)" />
+            <line class="e" x1="240" y1="273" x2="378" y2="273" marker-end="url(#ah23)" />
+            <line class="e" x1="125" y1="218" x2="125" y2="241" marker-end="url(#ah23)" />
+            <line class="e" x1="125" y1="140" x2="125" y2="172" marker-end="url(#ah23)" />
+            <line class="e" x1="241" y1="117" x2="396" y2="117" marker-end="url(#ah23)" />
+            <line class="e" x1="125" y1="62" x2="125" y2="94" marker-end="url(#ah23)" />
+            <rect class="node" x="44" y="20" width="161" height="38" rx="8" />
+            <text x="125" y="39" class="" text-anchor="middle" dominant-baseline="central">
+              トランザクション開始
+            </text>
+            <rect class="node" x="13" y="98" width="225" height="38" rx="8" />
+            <text x="125" y="117" class="" text-anchor="middle" dominant-baseline="central">
+              同じ idempotency_key がある?
+            </text>
+            <rect class="node ok" x="400" y="89" width="150" height="56" rx="8" />
+            <text x="475" y="108" class="" text-anchor="middle" dominant-baseline="central">
+              既存を返す
+            </text>
+            <text x="475" y="126" class="" text-anchor="middle" dominant-baseline="central">
+              created: false
+            </text>
+            <rect class="node" x="48" y="176" width="155" height="38" rx="8" />
+            <text x="125" y="195" class="" text-anchor="middle" dominant-baseline="central">
+              INSERT(PENDING)
+            </text>
+            <rect class="node" x="14" y="245" width="222" height="56" rx="8" />
+            <text x="125" y="264" class="" text-anchor="middle" dominant-baseline="central">
+              処理中の同じリポジトリがある?
+            </text>
+            <text x="125" y="282" class="" text-anchor="middle" dominant-baseline="central">
+              (部分ユニークインデックス)
+            </text>
+            <rect class="node bad" x="382" y="254" width="185" height="38" rx="8" />
+            <text x="475" y="273" class="" text-anchor="middle" dominant-baseline="central">
+              InFlightConflictError
+            </text>
+            <rect class="node ok" x="50" y="323" width="150" height="56" rx="8" />
+            <text x="125" y="342" class="" text-anchor="middle" dominant-baseline="central">
+              保存して返す
+            </text>
+            <text x="125" y="360" class="" text-anchor="middle" dominant-baseline="central">
+              created: true
+            </text>
+            <text x="319" y="106" class="el" text-anchor="middle" dominant-baseline="central">
+              ある
+            </text>
+            <text x="133" y="156" class="el" text-anchor="start" dominant-baseline="central">
+              ない
+            </text>
+            <text x="309" y="262" class="el" text-anchor="middle" dominant-baseline="central">
+              ある
+            </text>
+            <text x="133" y="312" class="el" text-anchor="start" dominant-baseline="central">
+              ない
+            </text>
+          </svg>
+          <figcaption>
+            確認と挿入を1つのトランザクションにする。処理中の重複は、先に調べずに制約違反として受け取る
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): クラスの宣言と getRow</summary>
-          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(110行目〜)
-export class SqliteRequestRepository implements RequestRepository {
-  constructor(private readonly db: Database.Database) {}
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(110行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">class</span> <span class="tk-t">SqliteRequestRepository</span> <span class="tk-k">implements</span> <span class="tk-t">RequestRepository</span> {
+  <span class="tk-f">constructor</span>(<span class="tk-k">private</span> <span class="tk-k">readonly</span> db: <span class="tk-t">Database</span>.<span class="tk-t">Database</span>) {}
 
-  // ▼ reference/src/db/sqlite-request-repository.ts(113行目〜)
-  private getRow(id: string): Row | undefined {
-    return this.db.prepare('SELECT * FROM provisioning_requests WHERE id = ?').get(id) as
-      Row | undefined;
+  <span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(113行目〜)</span>
+  <span class="tk-k">private</span> <span class="tk-f">getRow</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Row</span> | <span class="tk-k">undefined</span> {
+    <span class="tk-k">return</span> <span class="tk-k">this</span>.db.<span class="tk-f">prepare</span>(<span class="tk-s">'SELECT * FROM provisioning_requests WHERE id = ?'</span>).<span class="tk-f">get</span>(id) <span class="tk-k">as</span>
+      <span class="tk-t">Row</span> | <span class="tk-k">undefined</span>;
   }
-  // ...以下のメソッド
+  <span class="tk-c">// ...以下のメソッド</span>
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): createOrGet / findById</summary>
-          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(118行目〜)
-async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
-  try {
-    // SELECT → INSERT の間に別の接続が割り込まないよう、トランザクション内で行う。
-    return this.db.transaction(() =&gt; {
-      const existing = this.db
-        .prepare('SELECT * FROM provisioning_requests WHERE idempotency_key = ?')
-        .get(input.idempotencyKey) as Row | undefined;
-      if (existing) return { request: toRequest(existing), created: false };
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(118行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">createOrGet</span>(input: <span class="tk-t">NewRequest</span>): <span class="tk-t">Promise</span>&lt;{ request: <span class="tk-t">RepositoryRequest</span>; created: <span class="tk-k">boolean</span> }&gt; {
+  <span class="tk-k">try</span> {
+    <span class="tk-c">// SELECT → INSERT の間に別の接続が割り込まないよう、トランザクション内で行う。</span>
+    <span class="tk-k">return</span> <span class="tk-k">this</span>.db.<span class="tk-f">transaction</span>(() =&gt; {
+      <span class="tk-k">const</span> existing = <span class="tk-k">this</span>.db
+        .<span class="tk-f">prepare</span>(<span class="tk-s">'SELECT * FROM provisioning_requests WHERE idempotency_key = ?'</span>)
+        .<span class="tk-f">get</span>(input.idempotencyKey) <span class="tk-k">as</span> <span class="tk-t">Row</span> | <span class="tk-k">undefined</span>;
+      <span class="tk-k">if</span> (existing) <span class="tk-k">return</span> { request: <span class="tk-f">toRequest</span>(existing), created: <span class="tk-k">false</span> };
 
-      try {
-        this.db
-          .prepare(
-            `INSERT INTO provisioning_requests
+      <span class="tk-k">try</span> {
+        <span class="tk-k">this</span>.db
+          .<span class="tk-f">prepare</span>(
+            <span class="tk-s">`INSERT INTO provisioning_requests
              (id, idempotency_key, request_hash, status, owner, owner_type, repo_name, description,
               visibility, auto_init, topics_json, created_at, updated_at)
-             VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?)`</span>,
           )
-          .run(
+          .<span class="tk-f">run</span>(
             input.id,
             input.idempotencyKey,
             input.requestHash,
@@ -379,31 +518,31 @@ async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; c
             input.spec.name,
             input.spec.description,
             input.spec.visibility,
-            input.spec.autoInit ? 1 : 0,
-            JSON.stringify(input.spec.topics),
+            input.spec.autoInit ? <span class="tk-n">1</span> : <span class="tk-n">0</span>,
+            <span class="tk-n">JSON</span>.<span class="tk-f">stringify</span>(input.spec.topics),
             input.now,
             input.now,
           );
-      } catch (error) {
-        if (isUniqueViolation(error, 'provisioning_requests.owner'))
-          throw new InFlightConflictError();
-        throw error;
+      } <span class="tk-k">catch</span> (error) {
+        <span class="tk-k">if</span> (<span class="tk-f">isUniqueViolation</span>(error, <span class="tk-s">'provisioning_requests.owner'</span>))
+          <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">InFlightConflictError</span>();
+        <span class="tk-k">throw</span> error;
       }
-      return { request: toRequest(this.getRow(input.id) as Row), created: true };
+      <span class="tk-k">return</span> { request: <span class="tk-f">toRequest</span>(<span class="tk-k">this</span>.<span class="tk-f">getRow</span>(input.id) <span class="tk-k">as</span> <span class="tk-t">Row</span>), created: <span class="tk-k">true</span> };
     })();
-  } catch (error) {
-    if (error instanceof InFlightConflictError) throw error;
-    throw asPersistenceError('作成要求の保存に失敗しました', error);
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">InFlightConflictError</span>) <span class="tk-k">throw</span> error;
+    <span class="tk-k">throw</span> <span class="tk-f">asPersistenceError</span>(<span class="tk-s">'作成要求の保存に失敗しました'</span>, error);
   }
 }
 
-// ▼ reference/src/db/sqlite-request-repository.ts(162行目〜)
-async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
-  try {
-    const row = this.getRow(id);
-    return row ? toRequest(row) : null;
-  } catch (error) {
-    throw asPersistenceError('作成要求の取得に失敗しました', error);
+<span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(162行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findById</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> row = <span class="tk-k">this</span>.<span class="tk-f">getRow</span>(id);
+    <span class="tk-k">return</span> row ? <span class="tk-f">toRequest</span>(row) : <span class="tk-k">null</span>;
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">throw</span> <span class="tk-f">asPersistenceError</span>(<span class="tk-s">'作成要求の取得に失敗しました'</span>, error);
   }
 }</code></pre>
         </details>
@@ -424,108 +563,165 @@ async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
           <code>UPDATE ... WHERE id = ? AND status = ?</code> が compare-and-set です。更新行数が 0
           なら、他の処理が先に進めています。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 870 254"
+            style="max-width: 870px"
+            role="img"
+            aria-label="`WHERE` に「今の状態」を入れると、確認と更新が1つの SQL になる。更新行数が 0 なら、他の処理が先に進めている"
+          >
+            <defs>
+              <marker
+                id="ah24"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="life" x1="145" y1="44" x2="145" y2="246" />
+            <rect class="node key" x="80" y="8" width="130" height="36" rx="8" />
+            <text x="145" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理A
+            </text>
+            <line class="life" x1="435" y1="44" x2="435" y2="246" />
+            <rect class="node key" x="370" y="8" width="130" height="36" rx="8" />
+            <text x="435" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              SQLite
+            </text>
+            <line class="life" x1="725" y1="44" x2="725" y2="246" />
+            <rect class="node key" x="660" y="8" width="130" height="36" rx="8" />
+            <text x="725" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理B
+            </text>
+            <line class="e" x1="149" y1="72" x2="429" y2="72" marker-end="url(#ah24)" />
+            <text x="290" y="61" class="el" text-anchor="middle" dominant-baseline="central">
+              UPDATE … WHERE status = 'PENDING'
+            </text>
+            <line class="e ok" x1="431" y1="118" x2="151" y2="118" marker-end="url(#ah24)" />
+            <text x="290" y="107" class="el" text-anchor="middle" dominant-baseline="central">
+              changes = 1(更新した)
+            </text>
+            <line class="e" x1="721" y1="164" x2="441" y2="164" marker-end="url(#ah24)" />
+            <text x="580" y="153" class="el" text-anchor="middle" dominant-baseline="central">
+              同じ UPDATE
+            </text>
+            <line class="e bad" x1="439" y1="210" x2="719" y2="210" marker-end="url(#ah24)" />
+            <text x="580" y="199" class="el" text-anchor="middle" dominant-baseline="central">
+              changes = 0 → null を返す
+            </text>
+          </svg>
+          <figcaption>
+            <code>WHERE</code> に「今の状態」を入れると、確認と更新が1つの SQL になる。更新行数が 0
+            なら、他の処理が先に進めている
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): transition</summary>
-          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(193行目〜)
-async transition(
-  id: string,
-  from: RequestStatus,
-  target: TransitionTarget,
-): Promise&lt;RepositoryRequest | null&gt; {
-  assertTransition(from, target.to);
-  try {
-    return this.db.transaction(() =&gt; {
-      // WHERE status = from が compare-and-set。条件が合わなければ0行更新になり、他の処理が先に進めたと分かる。
-      let result: Database.RunResult;
-      switch (target.to) {
-        case 'PROCESSING':
-          result = this.db
-            .prepare(
-              `UPDATE provisioning_requests SET status = 'PROCESSING', started_at = ?, updated_at = ?
-               WHERE id = ? AND status = ?`,
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(193行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">transition</span>(
+  id: <span class="tk-k">string</span>,
+  <span class="tk-k">from</span>: <span class="tk-t">RequestStatus</span>,
+  target: <span class="tk-t">TransitionTarget</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-f">assertTransition</span>(<span class="tk-k">from</span>, target.to);
+  <span class="tk-k">try</span> {
+    <span class="tk-k">return</span> <span class="tk-k">this</span>.db.<span class="tk-f">transaction</span>(() =&gt; {
+      <span class="tk-c">// WHERE status = from が compare-and-set。条件が合わなければ0行更新になり、他の処理が先に進めたと分かる。</span>
+      <span class="tk-k">let</span> result: <span class="tk-t">Database</span>.<span class="tk-t">RunResult</span>;
+      <span class="tk-k">switch</span> (target.to) {
+        <span class="tk-k">case</span> <span class="tk-s">'PROCESSING'</span>:
+          result = <span class="tk-k">this</span>.db
+            .<span class="tk-f">prepare</span>(
+              <span class="tk-s">`UPDATE provisioning_requests SET status = 'PROCESSING', started_at = ?, updated_at = ?
+               WHERE id = ? AND status = ?`</span>,
             )
-            .run(target.now, target.now, id, from);
-          break;
-        case 'SUCCEEDED':
-          result = this.db
-            .prepare(
-              `UPDATE provisioning_requests SET status = 'SUCCEEDED', finished_at = ?, updated_at = ?,
+            .<span class="tk-f">run</span>(target.now, target.now, id, <span class="tk-k">from</span>);
+          <span class="tk-k">break</span>;
+        <span class="tk-k">case</span> <span class="tk-s">'SUCCEEDED'</span>:
+          result = <span class="tk-k">this</span>.db
+            .<span class="tk-f">prepare</span>(
+              <span class="tk-s">`UPDATE provisioning_requests SET status = 'SUCCEEDED', finished_at = ?, updated_at = ?,
                  github_repo_id = ?, github_full_name = ?, github_html_url = ?, github_created_at = ?,
                  warnings_json = ?
-               WHERE id = ? AND status = ?`,
+               WHERE id = ? AND status = ?`</span>,
             )
-            .run(
+            .<span class="tk-f">run</span>(
               target.now,
               target.now,
               target.repository.id,
               target.repository.fullName,
               target.repository.htmlUrl,
               target.repository.createdAt,
-              JSON.stringify(target.warnings),
+              <span class="tk-n">JSON</span>.<span class="tk-f">stringify</span>(target.warnings),
               id,
-              from,
+              <span class="tk-k">from</span>,
             );
-          break;
-        case 'FAILED':
-          result = this.db
-            .prepare(
-              `UPDATE provisioning_requests SET status = 'FAILED', finished_at = ?, updated_at = ?,
+          <span class="tk-k">break</span>;
+        <span class="tk-k">case</span> <span class="tk-s">'FAILED'</span>:
+          result = <span class="tk-k">this</span>.db
+            .<span class="tk-f">prepare</span>(
+              <span class="tk-s">`UPDATE provisioning_requests SET status = 'FAILED', finished_at = ?, updated_at = ?,
                  error_code = ?, error_message = ?
-               WHERE id = ? AND status = ?`,
+               WHERE id = ? AND status = ?`</span>,
             )
-            .run(target.now, target.now, target.error.code, target.error.message, id, from);
-          break;
+            .<span class="tk-f">run</span>(target.now, target.now, target.error.code, target.error.message, id, <span class="tk-k">from</span>);
+          <span class="tk-k">break</span>;
       }
-      if (result.changes === 0) return null;
-      return toRequest(this.getRow(id) as Row);
+      <span class="tk-k">if</span> (result.changes === <span class="tk-n">0</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>;
+      <span class="tk-k">return</span> <span class="tk-f">toRequest</span>(<span class="tk-k">this</span>.<span class="tk-f">getRow</span>(id) <span class="tk-k">as</span> <span class="tk-t">Row</span>);
     })();
-  } catch (error) {
-    throw asPersistenceError('作成要求の状態更新に失敗しました', error);
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">throw</span> <span class="tk-f">asPersistenceError</span>(<span class="tk-s">'作成要求の状態更新に失敗しました'</span>, error);
   }
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): list / findStale</summary>
-          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(171行目〜)
-async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
-  try {
-    // 値は必ずバインド変数(?)で渡す。文字列連結でSQLを組み立てない(SQLインジェクション対策)。
-    const where = filter.status === undefined ? '' : 'WHERE status = ?';
-    const args = filter.status === undefined ? [] : [filter.status];
-    const total = (
-      this.db
-        .prepare(`SELECT COUNT(*) AS n FROM provisioning_requests ${where}`)
-        .get(...args) as { n: number }
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(171行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">list</span>(filter: <span class="tk-t">ListFilter</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Page</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt;&gt; {
+  <span class="tk-k">try</span> {
+    <span class="tk-c">// 値は必ずバインド変数(?)で渡す。文字列連結でSQLを組み立てない(SQLインジェクション対策)。</span>
+    <span class="tk-k">const</span> where = filter.status === <span class="tk-k">undefined</span> ? <span class="tk-s">''</span> : <span class="tk-s">'WHERE status = ?'</span>;
+    <span class="tk-k">const</span> args = filter.status === <span class="tk-k">undefined</span> ? [] : [filter.status];
+    <span class="tk-k">const</span> total = (
+      <span class="tk-k">this</span>.db
+        .<span class="tk-f">prepare</span>(<span class="tk-s">`SELECT COUNT(*) AS n FROM provisioning_requests ${where}`</span>)
+        .<span class="tk-f">get</span>(...args) <span class="tk-k">as</span> { n: <span class="tk-k">number</span> }
     ).n;
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM provisioning_requests ${where}
-         ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+    <span class="tk-k">const</span> rows = <span class="tk-k">this</span>.db
+      .<span class="tk-f">prepare</span>(
+        <span class="tk-s">`SELECT * FROM provisioning_requests ${where}
+         ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`</span>,
       )
-      .all(...args, filter.limit, filter.offset) as Row[];
-    return { items: rows.map(toRequest), total, limit: filter.limit, offset: filter.offset };
-  } catch (error) {
-    throw asPersistenceError('作成要求の一覧取得に失敗しました', error);
+      .<span class="tk-f">all</span>(...args, filter.limit, filter.offset) <span class="tk-k">as</span> <span class="tk-t">Row</span>[];
+    <span class="tk-k">return</span> { items: rows.<span class="tk-f">map</span>(toRequest), total, limit: filter.limit, offset: filter.offset };
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">throw</span> <span class="tk-f">asPersistenceError</span>(<span class="tk-s">'作成要求の一覧取得に失敗しました'</span>, error);
   }
 }
 
-// ▼ reference/src/db/sqlite-request-repository.ts(250行目〜)
-async findStale(
-  statuses: readonly RequestStatus[],
-  olderThan: string,
-): Promise&lt;RepositoryRequest[]&gt; {
-  if (statuses.length === 0) return [];
-  try {
-    const placeholders = statuses.map(() =&gt; '?').join(',');
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM provisioning_requests
-         WHERE status IN (${placeholders}) AND updated_at &lt; ? ORDER BY updated_at ASC`,
+<span class="tk-c">// ▼ reference/src/db/sqlite-request-repository.ts(250行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findStale</span>(
+  statuses: <span class="tk-k">readonly</span> <span class="tk-t">RequestStatus</span>[],
+  olderThan: <span class="tk-k">string</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>[]&gt; {
+  <span class="tk-k">if</span> (statuses.length === <span class="tk-n">0</span>) <span class="tk-k">return</span> [];
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> placeholders = statuses.<span class="tk-f">map</span>(() =&gt; <span class="tk-s">'?'</span>).<span class="tk-f">join</span>(<span class="tk-s">','</span>);
+    <span class="tk-k">const</span> rows = <span class="tk-k">this</span>.db
+      .<span class="tk-f">prepare</span>(
+        <span class="tk-s">`SELECT * FROM provisioning_requests
+         WHERE status IN (${placeholders}) AND updated_at &lt; ? ORDER BY updated_at ASC`</span>,
       )
-      .all(...statuses, olderThan) as Row[];
-    return rows.map(toRequest);
-  } catch (error) {
-    throw asPersistenceError('停滞した作成要求の検索に失敗しました', error);
+      .<span class="tk-f">all</span>(...statuses, olderThan) <span class="tk-k">as</span> <span class="tk-t">Row</span>[];
+    <span class="tk-k">return</span> rows.<span class="tk-f">map</span>(toRequest);
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">throw</span> <span class="tk-f">asPersistenceError</span>(<span class="tk-s">'停滞した作成要求の検索に失敗しました'</span>, error);
   }
 }</code></pre>
         </details>
@@ -572,7 +768,7 @@ async findStale(
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 09</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 09</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>

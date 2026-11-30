@@ -110,36 +110,36 @@
         </p>
         <details>
           <summary>コードを見る(答え): repositoryNameSchema / ownerSchema / topicSchema</summary>
-          <pre><code>// ▼ reference/src/schemas/repository.ts(7行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/schemas/repository.ts(7行目〜)</span>
+<span class="tk-c">/**
  * GitHubのリポジトリ名の規則(英数字・ . _ -、100文字以内)に、安全のための制約を加えたもの。
  * - "." と ".." は拒否(パストラバーサルの足がかりになる)
  * - ".git" で終わる名前はGitHubが拒否する
- */
-export const repositoryNameSchema = z
-  .string()
-  .min(1, '1文字以上で指定してください')
-  .max(100, '100文字以内で指定してください')
-  .regex(/^[A-Za-z0-9._-]+$/, '使えるのは英数字・ . _ - のみです')
-  .refine((v) =&gt; v !== '.' &amp;&amp; v !== '..', '"." と ".." は使えません')
-  .refine((v) =&gt; !v.toLowerCase().endsWith('.git'), '".git" で終わる名前は使えません');
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> repositoryNameSchema = z
+  .<span class="tk-k">string</span>()
+  .<span class="tk-f">min</span>(<span class="tk-n">1</span>, <span class="tk-s">'1文字以上で指定してください'</span>)
+  .<span class="tk-f">max</span>(<span class="tk-n">100</span>, <span class="tk-s">'100文字以内で指定してください'</span>)
+  .<span class="tk-f">regex</span>(<span class="tk-s">/^[A-Za-z0-9._-]+$/</span>, <span class="tk-s">'使えるのは英数字・ . _ - のみです'</span>)
+  .<span class="tk-f">refine</span>((v) =&gt; v !== <span class="tk-s">'.'</span> &amp;&amp; v !== <span class="tk-s">'..'</span>, <span class="tk-s">'"." と ".." は使えません'</span>)
+  .<span class="tk-f">refine</span>((v) =&gt; !v.<span class="tk-f">toLowerCase</span>().<span class="tk-f">endsWith</span>(<span class="tk-s">'.git'</span>), <span class="tk-s">'".git" で終わる名前は使えません'</span>);
 
-// ▼ reference/src/schemas/repository.ts(20行目〜)
-/** GitHubのユーザー名/Organization名: 英数字とハイフン、39文字以内、先頭末尾はハイフン不可、連続ハイフン不可。 */
-export const ownerSchema = z
-  .string()
-  .min(1)
-  .max(39)
-  .regex(
-    /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/,
-    '英数字とハイフンのみ。先頭・末尾にハイフンは使えません',
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(20行目〜)</span>
+<span class="tk-c">/** GitHubのユーザー名/Organization名: 英数字とハイフン、39文字以内、先頭末尾はハイフン不可、連続ハイフン不可。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> ownerSchema = z
+  .<span class="tk-k">string</span>()
+  .<span class="tk-f">min</span>(<span class="tk-n">1</span>)
+  .<span class="tk-f">max</span>(<span class="tk-n">39</span>)
+  .<span class="tk-f">regex</span>(
+    <span class="tk-s">/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/</span>,
+    <span class="tk-s">'英数字とハイフンのみ。先頭・末尾にハイフンは使えません'</span>,
   )
-  .refine((v) =&gt; !v.includes('--'), '連続したハイフンは使えません');
+  .<span class="tk-f">refine</span>((v) =&gt; !v.<span class="tk-f">includes</span>(<span class="tk-s">'--'</span>), <span class="tk-s">'連続したハイフンは使えません'</span>);
 
-// ▼ reference/src/schemas/repository.ts(31行目〜)
-export const topicSchema = z
-  .string()
-  .regex(/^[a-z0-9][a-z0-9-]{0,49}$/, 'topicは小文字英数字とハイフン、50文字以内です');</code></pre>
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(31行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> topicSchema = z
+  .<span class="tk-k">string</span>()
+  .<span class="tk-f">regex</span>(<span class="tk-s">/^[a-z0-9][a-z0-9-]{0,49}$/</span>, <span class="tk-s">'topicは小文字英数字とハイフン、50文字以内です'</span>);</code></pre>
         </details>
         <h3>書き方のポイント</h3>
         <ul>
@@ -162,50 +162,128 @@ export const topicSchema = z
           <code>default</code>(値を補う)かを決めます。最後に
           <code>strict()</code> で知らないキーを拒否します。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="18 5 785 196"
+            style="max-width: 785px"
+            role="img"
+            aria-label="1つのスキーマから、実行時の検証(上の流れ)と、コンパイル時の型(下)の両方を得る"
+          >
+            <defs>
+              <marker
+                id="ah11"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e dash" x1="512" y1="140" x2="512" y2="75" marker-end="url(#ah11)" />
+            <line class="e" x1="308" y1="75" x2="308" y2="131" marker-end="url(#ah11)" />
+            <line class="e" x1="605" y1="43" x2="638" y2="43" marker-end="url(#ah11)" />
+            <line class="e" x1="386" y1="43" x2="420" y2="43" marker-end="url(#ah11)" />
+            <line class="e" x1="182" y1="43" x2="228" y2="43" marker-end="url(#ah11)" />
+            <rect class="node" x="28" y="15" width="150" height="56" rx="8" />
+            <text x="102" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              外部の JSON
+            </text>
+            <text x="102" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              unknown
+            </text>
+            <rect class="node key" x="232" y="15" width="150" height="56" rx="8" />
+            <text x="308" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              safeParse
+            </text>
+            <text x="308" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              (スキーマ)
+            </text>
+            <rect class="node ok" x="424" y="15" width="176" height="56" rx="8" />
+            <text x="512" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              検証済みの値
+            </text>
+            <text x="512" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              CreateRepositoryBody
+            </text>
+            <rect class="node ok" x="642" y="15" width="150" height="56" rx="8" />
+            <text x="718" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              toRepositorySpec
+            </text>
+            <text x="718" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              → RepositorySpec
+            </text>
+            <rect class="node bad" x="208" y="135" width="199" height="56" rx="8" />
+            <text x="308" y="154" class="" text-anchor="middle" dominant-baseline="central">
+              400 VALIDATION_ERROR
+            </text>
+            <text x="308" y="172" class="" text-anchor="middle" dominant-baseline="central">
+              (項目名と理由だけ)
+            </text>
+            <rect class="node dim" x="430" y="144" width="165" height="38" rx="8" />
+            <text x="512" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              z.infer で導出した型
+            </text>
+            <text x="403" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              成功
+            </text>
+            <text x="316" y="103" class="el" text-anchor="start" dominant-baseline="central">
+              失敗
+            </text>
+            <text x="520" y="108" class="el" text-anchor="start" dominant-baseline="central">
+              この型
+            </text>
+          </svg>
+          <figcaption>
+            1つのスキーマから、実行時の検証(上の流れ)と、コンパイル時の型(下)の両方を得る
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): createRepositoryBodySchema と toRepositorySpec</summary>
-          <pre><code>// ▼ reference/src/schemas/repository.ts(35行目〜)
-/** 制御文字(改行を含む)を禁止する。ログ・ヘッダへの混入防止。 */
-// eslint-disable-next-line no-control-regex -- 制御文字を検出するのが目的
-const noControlChars = (v: string) =&gt; !/[\u0000-\u001f\u007f]/.test(v);
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/schemas/repository.ts(35行目〜)</span>
+<span class="tk-c">/** 制御文字(改行を含む)を禁止する。ログ・ヘッダへの混入防止。 */</span>
+<span class="tk-c">// eslint-disable-next-line no-control-regex -- 制御文字を検出するのが目的</span>
+<span class="tk-k">const</span> noControlChars = (v: <span class="tk-k">string</span>) =&gt; !<span class="tk-s">/[\u0000-\u001f\u007f]/</span>.<span class="tk-f">test</span>(v);
 
-// ▼ reference/src/schemas/repository.ts(39行目〜)
-/**
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(39行目〜)</span>
+<span class="tk-c">/**
  * POST /v1/repository-requests のボディ。
  * strict() で想定外のフィールドを拒否する(Mass Assignment対策)。
- */
-export const createRepositoryBodySchema = z
-  .object({
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> createRepositoryBodySchema = z
+  .<span class="tk-k">object</span>({
     owner: ownerSchema,
-    ownerType: z.enum(OWNER_TYPES),
+    ownerType: z.<span class="tk-k">enum</span>(<span class="tk-n">OWNER_TYPES</span>),
     name: repositoryNameSchema,
     description: z
-      .string()
-      .max(350, '350文字以内で指定してください')
-      .refine(noControlChars, '制御文字は使えません')
-      .optional(),
-    visibility: z.enum(VISIBILITIES),
-    autoInit: z.boolean().default(false),
+      .<span class="tk-k">string</span>()
+      .<span class="tk-f">max</span>(<span class="tk-n">350</span>, <span class="tk-s">'350文字以内で指定してください'</span>)
+      .<span class="tk-f">refine</span>(noControlChars, <span class="tk-s">'制御文字は使えません'</span>)
+      .<span class="tk-f">optional</span>(),
+    visibility: z.<span class="tk-k">enum</span>(<span class="tk-n">VISIBILITIES</span>),
+    autoInit: z.<span class="tk-k">boolean</span>().<span class="tk-k">default</span>(<span class="tk-k">false</span>),
     topics: z
-      .array(topicSchema)
-      .max(20, 'topicsは20個までです')
-      .refine((arr) =&gt; new Set(arr).size === arr.length, 'topicsに重複があります')
-      .default([]),
+      .<span class="tk-f">array</span>(topicSchema)
+      .<span class="tk-f">max</span>(<span class="tk-n">20</span>, <span class="tk-s">'topicsは20個までです'</span>)
+      .<span class="tk-f">refine</span>((arr) =&gt; <span class="tk-k">new</span> <span class="tk-t">Set</span>(arr).size === arr.length, <span class="tk-s">'topicsに重複があります'</span>)
+      .<span class="tk-k">default</span>([]),
   })
-  .strict();
+  .<span class="tk-f">strict</span>();
 
-// ▼ reference/src/schemas/repository.ts(63行目〜)
-/** スキーマから型を導出する。型定義と実行時検証が二重管理にならない。 */
-export type CreateRepositoryBody = z.infer&lt;typeof createRepositoryBodySchema&gt;;
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(63行目〜)</span>
+<span class="tk-c">/** スキーマから型を導出する。型定義と実行時検証が二重管理にならない。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">CreateRepositoryBody</span> = z.infer&lt;<span class="tk-k">typeof</span> createRepositoryBodySchema&gt;;
 
-// ▼ reference/src/schemas/repository.ts(66行目〜)
-/** 検証済みの入力を、ドメインの RepositorySpec に変換する。 */
-export function toRepositorySpec(body: CreateRepositoryBody): RepositorySpec {
-  return {
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(66行目〜)</span>
+<span class="tk-c">/** 検証済みの入力を、ドメインの RepositorySpec に変換する。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">toRepositorySpec</span>(body: <span class="tk-t">CreateRepositoryBody</span>): <span class="tk-t">RepositorySpec</span> {
+  <span class="tk-k">return</span> {
     owner: body.owner,
     ownerType: body.ownerType,
     name: body.name,
-    description: body.description ?? null,
+    description: body.description ?? <span class="tk-k">null</span>,
     visibility: body.visibility,
     autoInit: body.autoInit,
     topics: body.topics,
@@ -235,23 +313,23 @@ export function toRepositorySpec(body: CreateRepositoryBody): RepositorySpec {
         <p>クエリはすべて文字列で届くので、<code>z.coerce</code> で数値に変えてから検証します。</p>
         <details>
           <summary>コードを見る(答え): idempotencyKeySchema / listQuerySchema</summary>
-          <pre><code>// ▼ reference/src/schemas/repository.ts(79行目〜)
-/** Idempotency-Key ヘッダ。UUIDも許容できるよう英数字・ - _ のみ、8〜128文字。 */
-export const idempotencyKeySchema = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{8,128}$/, '8〜128文字の英数字・ - _ のみ使えます');
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/schemas/repository.ts(79行目〜)</span>
+<span class="tk-c">/** Idempotency-Key ヘッダ。UUIDも許容できるよう英数字・ - _ のみ、8〜128文字。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> idempotencyKeySchema = z
+  .<span class="tk-k">string</span>()
+  .<span class="tk-f">regex</span>(<span class="tk-s">/^[A-Za-z0-9_-]{8,128}$/</span>, <span class="tk-s">'8〜128文字の英数字・ - _ のみ使えます'</span>);
 
-// ▼ reference/src/schemas/repository.ts(84行目〜)
-export const listQuerySchema = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(100).default(20),
-    offset: z.coerce.number().int().min(0).default(0),
-    status: z.enum(REQUEST_STATUSES).optional(),
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(84行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> listQuerySchema = z
+  .<span class="tk-k">object</span>({
+    limit: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">1</span>).<span class="tk-f">max</span>(<span class="tk-n">100</span>).<span class="tk-k">default</span>(<span class="tk-n">20</span>),
+    offset: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">0</span>).<span class="tk-k">default</span>(<span class="tk-n">0</span>),
+    status: z.<span class="tk-k">enum</span>(<span class="tk-n">REQUEST_STATUSES</span>).<span class="tk-f">optional</span>(),
   })
-  .strict();
+  .<span class="tk-f">strict</span>();
 
-// ▼ reference/src/schemas/repository.ts(92行目〜)
-export type ListQuery = z.infer&lt;typeof listQuerySchema&gt;;</code></pre>
+<span class="tk-c">// ▼ reference/src/schemas/repository.ts(92行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">ListQuery</span> = z.infer&lt;<span class="tk-k">typeof</span> listQuerySchema&gt;;</code></pre>
         </details>
         <h3>書き方のポイント</h3>
         <ul>
@@ -267,62 +345,131 @@ export type ListQuery = z.infer&lt;typeof listQuerySchema&gt;;</code></pre>
           2段階に分けます。① 変数ごとの検証 ②
           複数の変数にまたがる条件(<code>superRefine</code>)。通ったら、アプリ内で使う名前(<code>AppConfig</code>)に詰め替えます。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="22 5 815 196"
+            style="max-width: 815px"
+            role="img"
+            aria-label="エラーには変数名と理由だけを入れ、値(トークンなど)は出さない"
+          >
+            <defs>
+              <marker
+                id="ah12"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e bad" x1="509" y1="75" x2="459" y2="131" marker-end="url(#ah12)" />
+            <line class="e bad" x1="351" y1="75" x2="401" y2="131" marker-end="url(#ah12)" />
+            <line class="e" x1="616" y1="43" x2="674" y2="43" marker-end="url(#ah12)" />
+            <line class="e" x1="423" y1="43" x2="458" y2="43" marker-end="url(#ah12)" />
+            <line class="e" x1="186" y1="43" x2="222" y2="43" marker-end="url(#ah12)" />
+            <rect class="node" x="32" y="15" width="150" height="56" rx="8" />
+            <text x="108" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              process.env
+            </text>
+            <text x="108" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              すべて文字列
+            </text>
+            <rect class="node" x="226" y="15" width="194" height="56" rx="8" />
+            <text x="322" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              項目ごとの検証
+            </text>
+            <text x="322" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              coerce / enum / default
+            </text>
+            <rect class="node key" x="462" y="15" width="150" height="56" rx="8" />
+            <text x="538" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              項目をまたぐ条件
+            </text>
+            <text x="538" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              superRefine
+            </text>
+            <rect class="node ok" x="678" y="24" width="150" height="38" rx="8" />
+            <text x="752" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              AppConfig
+            </text>
+            <rect class="node bad" x="349" y="135" width="162" height="56" rx="8" />
+            <text x="430" y="154" class="" text-anchor="middle" dominant-baseline="central">
+              ConfigError
+            </text>
+            <text x="430" y="172" class="" text-anchor="middle" dominant-baseline="central">
+              「変数名: 理由」だけ
+            </text>
+            <text x="645" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              成功
+            </text>
+            <text x="384" y="103" class="el" text-anchor="start" dominant-baseline="central">
+              失敗
+            </text>
+            <text x="492" y="103" class="el" text-anchor="start" dominant-baseline="central">
+              失敗
+            </text>
+          </svg>
+          <figcaption>エラーには変数名と理由だけを入れ、値(トークンなど)は出さない</figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): envSchema</summary>
-          <pre><code>// ▼ reference/src/schemas/config.ts(7行目〜)
-const envSchema = z
-  .object({
-    HOST: z.string().default('127.0.0.1'),
-    PORT: z.coerce.number().int().min(0).max(65535).default(3000),
-    /** 明示しない限りループバック以外にはバインドしない。 */
-    ALLOW_PUBLIC_BIND: z.enum(['true', 'false']).default('false'),
-    DB_PATH: z.string().min(1).default('./data/app.sqlite'),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
-    GITHUB_CLIENT: z.enum(['octokit', 'fake']).default('octokit'),
-    GITHUB_TOKEN: z.string().min(1).optional(),
-    GITHUB_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
-    GITHUB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(4),
-    PROCESSING_LEASE_MS: z.coerce.number().int().min(1_000).default(300_000),
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/schemas/config.ts(7行目〜)</span>
+<span class="tk-k">const</span> envSchema = z
+  .<span class="tk-k">object</span>({
+    <span class="tk-n">HOST</span>: z.<span class="tk-k">string</span>().<span class="tk-k">default</span>(<span class="tk-s">'127.0.0.1'</span>),
+    <span class="tk-n">PORT</span>: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">0</span>).<span class="tk-f">max</span>(<span class="tk-n">65535</span>).<span class="tk-k">default</span>(<span class="tk-n">3000</span>),
+    <span class="tk-c">/** 明示しない限りループバック以外にはバインドしない。 */</span>
+    <span class="tk-n">ALLOW_PUBLIC_BIND</span>: z.<span class="tk-k">enum</span>([<span class="tk-s">'true'</span>, <span class="tk-s">'false'</span>]).<span class="tk-k">default</span>(<span class="tk-s">'false'</span>),
+    <span class="tk-n">DB_PATH</span>: z.<span class="tk-k">string</span>().<span class="tk-f">min</span>(<span class="tk-n">1</span>).<span class="tk-k">default</span>(<span class="tk-s">'./data/app.sqlite'</span>),
+    <span class="tk-n">LOG_LEVEL</span>: z
+      .<span class="tk-k">enum</span>([<span class="tk-s">'fatal'</span>, <span class="tk-s">'error'</span>, <span class="tk-s">'warn'</span>, <span class="tk-s">'info'</span>, <span class="tk-s">'debug'</span>, <span class="tk-s">'trace'</span>, <span class="tk-s">'silent'</span>])
+      .<span class="tk-k">default</span>(<span class="tk-s">'info'</span>),
+    <span class="tk-n">GITHUB_CLIENT</span>: z.<span class="tk-k">enum</span>([<span class="tk-s">'octokit'</span>, <span class="tk-s">'fake'</span>]).<span class="tk-k">default</span>(<span class="tk-s">'octokit'</span>),
+    <span class="tk-n">GITHUB_TOKEN</span>: z.<span class="tk-k">string</span>().<span class="tk-f">min</span>(<span class="tk-n">1</span>).<span class="tk-f">optional</span>(),
+    <span class="tk-n">GITHUB_TIMEOUT_MS</span>: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">100</span>).<span class="tk-f">max</span>(<span class="tk-n">60_000</span>).<span class="tk-k">default</span>(<span class="tk-n">10_000</span>),
+    <span class="tk-n">GITHUB_MAX_ATTEMPTS</span>: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">1</span>).<span class="tk-f">max</span>(<span class="tk-n">10</span>).<span class="tk-k">default</span>(<span class="tk-n">4</span>),
+    <span class="tk-n">PROCESSING_LEASE_MS</span>: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">1_000</span>).<span class="tk-k">default</span>(<span class="tk-n">300_000</span>),
   })
-  .superRefine((env, ctx) =&gt; {
-    if (env.GITHUB_CLIENT === 'octokit' &amp;&amp; !env.GITHUB_TOKEN) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['GITHUB_TOKEN'],
-        message: 'octokit では GITHUB_TOKEN が必須です',
+  .<span class="tk-f">superRefine</span>((env, ctx) =&gt; {
+    <span class="tk-k">if</span> (env.<span class="tk-n">GITHUB_CLIENT</span> === <span class="tk-s">'octokit'</span> &amp;&amp; !env.<span class="tk-n">GITHUB_TOKEN</span>) {
+      ctx.<span class="tk-f">addIssue</span>({
+        code: <span class="tk-s">'custom'</span>,
+        path: [<span class="tk-s">'GITHUB_TOKEN'</span>],
+        message: <span class="tk-s">'octokit では GITHUB_TOKEN が必須です'</span>,
       });
     }
-    if (!LOOPBACK_HOSTS.has(env.HOST) &amp;&amp; env.ALLOW_PUBLIC_BIND !== 'true') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['HOST'],
-        message: 'ループバック以外にバインドするには ALLOW_PUBLIC_BIND=true が必要です',
+    <span class="tk-k">if</span> (!<span class="tk-n">LOOPBACK_HOSTS</span>.<span class="tk-f">has</span>(env.<span class="tk-n">HOST</span>) &amp;&amp; env.<span class="tk-n">ALLOW_PUBLIC_BIND</span> !== <span class="tk-s">'true'</span>) {
+      ctx.<span class="tk-f">addIssue</span>({
+        code: <span class="tk-s">'custom'</span>,
+        path: [<span class="tk-s">'HOST'</span>],
+        message: <span class="tk-s">'ループバック以外にバインドするには ALLOW_PUBLIC_BIND=true が必要です'</span>,
       });
     }
   });</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): parseConfig</summary>
-          <pre><code>// ▼ reference/src/schemas/config.ts(60行目〜)
-/** 環境変数から設定を読む。値は含めず、どの変数が悪いかだけをエラーにする。 */
-export function parseConfig(env: Record&lt;string, string | undefined&gt;): AppConfig {
-  const parsed = envSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new ConfigError(parsed.error.issues.map((i) =&gt; `${i.path.join('.')}: ${i.message}`));
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/schemas/config.ts(60行目〜)</span>
+<span class="tk-c">/** 環境変数から設定を読む。値は含めず、どの変数が悪いかだけをエラーにする。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">parseConfig</span>(env: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">string</span> | <span class="tk-k">undefined</span>&gt;): <span class="tk-t">AppConfig</span> {
+  <span class="tk-k">const</span> parsed = envSchema.<span class="tk-f">safeParse</span>(env);
+  <span class="tk-k">if</span> (!parsed.success) {
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">ConfigError</span>(parsed.error.issues.<span class="tk-f">map</span>((i) =&gt; <span class="tk-s">`${i.path.join('.')}: ${i.message}`</span>));
   }
-  const e = parsed.data;
-  return {
-    host: e.HOST,
-    port: e.PORT,
-    dbPath: e.DB_PATH,
-    logLevel: e.LOG_LEVEL,
-    githubClient: e.GITHUB_CLIENT,
-    githubToken: e.GITHUB_TOKEN,
-    githubTimeoutMs: e.GITHUB_TIMEOUT_MS,
-    githubMaxAttempts: e.GITHUB_MAX_ATTEMPTS,
-    processingLeaseMs: e.PROCESSING_LEASE_MS,
+  <span class="tk-k">const</span> e = parsed.data;
+  <span class="tk-k">return</span> {
+    host: e.<span class="tk-n">HOST</span>,
+    port: e.<span class="tk-n">PORT</span>,
+    dbPath: e.<span class="tk-n">DB_PATH</span>,
+    logLevel: e.<span class="tk-n">LOG_LEVEL</span>,
+    githubClient: e.<span class="tk-n">GITHUB_CLIENT</span>,
+    githubToken: e.<span class="tk-n">GITHUB_TOKEN</span>,
+    githubTimeoutMs: e.<span class="tk-n">GITHUB_TIMEOUT_MS</span>,
+    githubMaxAttempts: e.<span class="tk-n">GITHUB_MAX_ATTEMPTS</span>,
+    processingLeaseMs: e.<span class="tk-n">PROCESSING_LEASE_MS</span>,
   };
 }</code></pre>
         </details>
@@ -374,7 +521,7 @@ export function parseConfig(env: Record&lt;string, string | undefined&gt;): AppC
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 04</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 04</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>

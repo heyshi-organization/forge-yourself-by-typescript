@@ -151,105 +151,168 @@
           <code>return</code> します。順番に意味があります(<code>AbortError</code> は
           <code>status=500</code> が付くので、status より先に名前を見る)。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="17 -3 912 216"
+            style="max-width: 912px"
+            role="img"
+            aria-label="何でも入ってくる `unknown` を、まず種類(`kind`)に分ける。その後の判断は、種類から表引きする"
+          >
+            <defs>
+              <marker
+                id="ah18"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="695" y1="137" x2="744" y2="151" marker-end="url(#ah18)" />
+            <line class="e" x1="695" y1="73" x2="722" y2="65" marker-end="url(#ah18)" />
+            <line class="e" x1="441" y1="105" x2="472" y2="105" marker-end="url(#ah18)" />
+            <line class="e" x1="212" y1="105" x2="264" y2="105" marker-end="url(#ah18)" />
+            <rect class="node" x="27" y="77" width="182" height="56" rx="8" />
+            <text x="118" y="96" class="" text-anchor="middle" dominant-baseline="central">
+              unknown
+            </text>
+            <text x="118" y="114" class="" text-anchor="middle" dominant-baseline="central">
+              (Octokit のエラーなど)
+            </text>
+            <rect class="node key" x="268" y="86" width="169" height="38" rx="8" />
+            <text x="352" y="105" class="" text-anchor="middle" dominant-baseline="central">
+              classifyGitHubError
+            </text>
+            <rect class="node" x="476" y="77" width="223" height="56" rx="8" />
+            <text x="588" y="96" class="" text-anchor="middle" dominant-baseline="central">
+              GitHubApiError
+            </text>
+            <text x="588" y="114" class="" text-anchor="middle" dominant-baseline="central">
+              kind: auth / rate_limit / …
+            </text>
+            <rect class="node ok" x="726" y="7" width="193" height="56" rx="8" />
+            <text x="822" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              isRetryableGitHubError
+            </text>
+            <text x="822" y="44" class="" text-anchor="middle" dominant-baseline="central">
+              再試行するか
+            </text>
+            <rect class="node ok" x="748" y="147" width="150" height="56" rx="8" />
+            <text x="822" y="166" class="" text-anchor="middle" dominant-baseline="central">
+              toErrorCode
+            </text>
+            <text x="822" y="184" class="" text-anchor="middle" dominant-baseline="central">
+              利用者へのコード
+            </text>
+          </svg>
+          <figcaption>
+            何でも入ってくる
+            <code>unknown</code>
+            を、まず種類(<code>kind</code>)に分ける。その後の判断は、種類から表引きする
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): 補助関数</summary>
-          <pre><code>// ▼ reference/src/github/classify.ts(13行目〜)
-function isObject(value: unknown): value is Record&lt;string, unknown&gt; {
-  return typeof value === 'object' &amp;&amp; value !== null;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/github/classify.ts(13行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">isObject</span>(value: <span class="tk-k">unknown</span>): value is <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">unknown</span>&gt; {
+  <span class="tk-k">return</span> <span class="tk-k">typeof</span> value === <span class="tk-s">'object'</span> &amp;&amp; value !== <span class="tk-k">null</span>;
 }
 
-// ▼ reference/src/github/classify.ts(17行目〜)
-function header(error: HttpErrorLike, name: string): string | undefined {
-  const value = error.response?.headers?.[name];
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+<span class="tk-c">// ▼ reference/src/github/classify.ts(17行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">header</span>(error: <span class="tk-t">HttpErrorLike</span>, name: <span class="tk-k">string</span>): <span class="tk-k">string</span> | <span class="tk-k">undefined</span> {
+  <span class="tk-k">const</span> value = error.response?.headers?.[name];
+  <span class="tk-k">return</span> <span class="tk-k">typeof</span> value === <span class="tk-s">'string'</span> || <span class="tk-k">typeof</span> value === <span class="tk-s">'number'</span> ? <span class="tk-t">String</span>(value) : <span class="tk-k">undefined</span>;
 }
 
-// ▼ reference/src/github/classify.ts(23行目〜)
-/** レート制限で「何ms待てばよいか」を読み取る。分からなければ undefined。 */
-function readRetryAfterMs(error: HttpErrorLike, now: Date): number | undefined {
-  const retryAfter = header(error, 'retry-after');
-  if (retryAfter !== undefined &amp;&amp; /^\d+$/.test(retryAfter)) return Number(retryAfter) * 1000;
+<span class="tk-c">// ▼ reference/src/github/classify.ts(23行目〜)</span>
+<span class="tk-c">/** レート制限で「何ms待てばよいか」を読み取る。分からなければ undefined。 */</span>
+<span class="tk-k">function</span> <span class="tk-f">readRetryAfterMs</span>(error: <span class="tk-t">HttpErrorLike</span>, now: <span class="tk-t">Date</span>): <span class="tk-k">number</span> | <span class="tk-k">undefined</span> {
+  <span class="tk-k">const</span> retryAfter = <span class="tk-f">header</span>(error, <span class="tk-s">'retry-after'</span>);
+  <span class="tk-k">if</span> (retryAfter !== <span class="tk-k">undefined</span> &amp;&amp; <span class="tk-s">/^\d+$/</span>.<span class="tk-f">test</span>(retryAfter)) <span class="tk-k">return</span> <span class="tk-t">Number</span>(retryAfter) * <span class="tk-n">1000</span>;
 
-  const reset = header(error, 'x-ratelimit-reset');
-  if (reset !== undefined &amp;&amp; /^\d+$/.test(reset)) {
-    return Math.max(0, Number(reset) * 1000 - now.getTime());
+  <span class="tk-k">const</span> reset = <span class="tk-f">header</span>(error, <span class="tk-s">'x-ratelimit-reset'</span>);
+  <span class="tk-k">if</span> (reset !== <span class="tk-k">undefined</span> &amp;&amp; <span class="tk-s">/^\d+$/</span>.<span class="tk-f">test</span>(reset)) {
+    <span class="tk-k">return</span> <span class="tk-t">Math</span>.<span class="tk-f">max</span>(<span class="tk-n">0</span>, <span class="tk-t">Number</span>(reset) * <span class="tk-n">1000</span> - now.<span class="tk-f">getTime</span>());
   }
-  return undefined;
+  <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
 }
 
-// ▼ reference/src/github/classify.ts(35行目〜)
-function hasAlreadyExistsError(error: HttpErrorLike): boolean {
-  const data = error.response?.data;
-  if (!isObject(data) || !Array.isArray(data.errors)) return false;
-  return data.errors.some(
-    (e) =&gt; isObject(e) &amp;&amp; typeof e.message === 'string' &amp;&amp; /already exists/i.test(e.message),
+<span class="tk-c">// ▼ reference/src/github/classify.ts(35行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">hasAlreadyExistsError</span>(error: <span class="tk-t">HttpErrorLike</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">const</span> data = error.response?.data;
+  <span class="tk-k">if</span> (!<span class="tk-f">isObject</span>(data) || !<span class="tk-t">Array</span>.<span class="tk-f">isArray</span>(data.errors)) <span class="tk-k">return</span> <span class="tk-k">false</span>;
+  <span class="tk-k">return</span> data.errors.<span class="tk-f">some</span>(
+    (e) =&gt; <span class="tk-f">isObject</span>(e) &amp;&amp; <span class="tk-k">typeof</span> e.message === <span class="tk-s">'string'</span> &amp;&amp; <span class="tk-s">/already exists/i</span>.<span class="tk-f">test</span>(e.message),
   );
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): classifyGitHubError</summary>
-          <pre><code>// ▼ reference/src/github/classify.ts(43行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/github/classify.ts(43行目〜)</span>
+<span class="tk-c">/**
  * GitHub/Octokit が投げた「何でもありの unknown」を、アプリが扱える GitHubApiError に分類する。
  * 想定外の形でも例外を投げず、必ず GitHubApiError を返すこと。
- */
-export function classifyGitHubError(error: unknown, now: Date = new Date()): GitHubApiError {
-  if (error instanceof GitHubApiError) return error;
-  if (error instanceof TimeoutError) {
-    return new GitHubApiError('timeout', error.message, { cause: error });
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">classifyGitHubError</span>(error: <span class="tk-k">unknown</span>, now: <span class="tk-t">Date</span> = <span class="tk-k">new</span> <span class="tk-t">Date</span>()): <span class="tk-t">GitHubApiError</span> {
+  <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">GitHubApiError</span>) <span class="tk-k">return</span> error;
+  <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">TimeoutError</span>) {
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'timeout'</span>, error.message, { cause: error });
   }
-  if (!isObject(error)) {
-    return new GitHubApiError('unknown', '不明なエラー', { cause: error });
+  <span class="tk-k">if</span> (!<span class="tk-f">isObject</span>(error)) {
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'unknown'</span>, <span class="tk-s">'不明なエラー'</span>, { cause: error });
   }
 
-  // Octokit は AbortError に status=500 を付けて再throwする(RequestError には包まない)。
-  // status で分類する前に、名前で「中断」を判定する。
-  if (error.name === 'AbortError') {
-    return new GitHubApiError(
-      'timeout',
-      typeof error.message === 'string' ? error.message : 'aborted',
+  <span class="tk-c">// Octokit は AbortError に status=500 を付けて再throwする(RequestError には包まない)。</span>
+  <span class="tk-c">// status で分類する前に、名前で「中断」を判定する。</span>
+  <span class="tk-k">if</span> (error.name === <span class="tk-s">'AbortError'</span>) {
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(
+      <span class="tk-s">'timeout'</span>,
+      <span class="tk-k">typeof</span> error.message === <span class="tk-s">'string'</span> ? error.message : <span class="tk-s">'aborted'</span>,
       { cause: error },
     );
   }
 
-  const e = error as HttpErrorLike;
-  const message = typeof e.message === 'string' ? e.message : 'GitHub API error';
-  const status = typeof e.status === 'number' ? e.status : undefined;
-  const base = { cause: error, ...(status === undefined ? {} : { status }) };
+  <span class="tk-k">const</span> e = error <span class="tk-k">as</span> <span class="tk-t">HttpErrorLike</span>;
+  <span class="tk-k">const</span> message = <span class="tk-k">typeof</span> e.message === <span class="tk-s">'string'</span> ? e.message : <span class="tk-s">'GitHub API error'</span>;
+  <span class="tk-k">const</span> status = <span class="tk-k">typeof</span> e.status === <span class="tk-s">'number'</span> ? e.status : <span class="tk-k">undefined</span>;
+  <span class="tk-k">const</span> base = { cause: error, ...(status === <span class="tk-k">undefined</span> ? {} : { status }) };
 
-  if (status === undefined) {
-    // HTTPレスポンスが無い = 接続エラー、または中断
-    return new GitHubApiError('network', message, base);
+  <span class="tk-k">if</span> (status === <span class="tk-k">undefined</span>) {
+    <span class="tk-c">// HTTPレスポンスが無い = 接続エラー、または中断</span>
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'network'</span>, message, base);
   }
-  if (status === 401) return new GitHubApiError('auth', message, base);
+  <span class="tk-k">if</span> (status === <span class="tk-n">401</span>) <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'auth'</span>, message, base);
 
-  if (status === 403 || status === 429) {
-    const remaining = header(e, 'x-ratelimit-remaining');
-    const isRateLimit =
-      status === 429 ||
-      remaining === '0' ||
-      header(e, 'retry-after') !== undefined ||
-      /rate limit/i.test(message);
-    if (isRateLimit) {
-      const retryAfterMs = readRetryAfterMs(e, now);
-      return new GitHubApiError('rate_limit', message, {
+  <span class="tk-k">if</span> (status === <span class="tk-n">403</span> || status === <span class="tk-n">429</span>) {
+    <span class="tk-k">const</span> remaining = <span class="tk-f">header</span>(e, <span class="tk-s">'x-ratelimit-remaining'</span>);
+    <span class="tk-k">const</span> isRateLimit =
+      status === <span class="tk-n">429</span> ||
+      remaining === <span class="tk-s">'0'</span> ||
+      <span class="tk-f">header</span>(e, <span class="tk-s">'retry-after'</span>) !== <span class="tk-k">undefined</span> ||
+      <span class="tk-s">/rate limit/i</span>.<span class="tk-f">test</span>(message);
+    <span class="tk-k">if</span> (isRateLimit) {
+      <span class="tk-k">const</span> retryAfterMs = <span class="tk-f">readRetryAfterMs</span>(e, now);
+      <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'rate_limit'</span>, message, {
         ...base,
-        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+        ...(retryAfterMs === <span class="tk-k">undefined</span> ? {} : { retryAfterMs }),
       });
     }
-    return new GitHubApiError('permission', message, base);
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'permission'</span>, message, base);
   }
 
-  if (status === 404) return new GitHubApiError('not_found', message, base);
-  if (status === 422) {
-    return new GitHubApiError(hasAlreadyExistsError(e) ? 'conflict' : 'rejected', message, base);
+  <span class="tk-k">if</span> (status === <span class="tk-n">404</span>) <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'not_found'</span>, message, base);
+  <span class="tk-k">if</span> (status === <span class="tk-n">422</span>) {
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-f">hasAlreadyExistsError</span>(e) ? <span class="tk-s">'conflict'</span> : <span class="tk-s">'rejected'</span>, message, base);
   }
-  if (status &gt;= 500) {
-    // Octokitは接続エラーを status 500 の RequestError に包む。レスポンスが無ければ network 扱い。
-    return new GitHubApiError(e.response === undefined ? 'network' : 'unavailable', message, base);
+  <span class="tk-k">if</span> (status &gt;= <span class="tk-n">500</span>) {
+    <span class="tk-c">// Octokitは接続エラーを status 500 の RequestError に包む。レスポンスが無ければ network 扱い。</span>
+    <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(e.response === <span class="tk-k">undefined</span> ? <span class="tk-s">'network'</span> : <span class="tk-s">'unavailable'</span>, message, base);
   }
-  if (status &gt;= 400) return new GitHubApiError('rejected', message, base);
-  return new GitHubApiError('unknown', message, base);
+  <span class="tk-k">if</span> (status &gt;= <span class="tk-n">400</span>) <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'rejected'</span>, message, base);
+  <span class="tk-k">return</span> <span class="tk-k">new</span> <span class="tk-t">GitHubApiError</span>(<span class="tk-s">'unknown'</span>, message, base);
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -269,47 +332,47 @@ export function classifyGitHubError(error: unknown, now: Date = new Date()): Git
         </p>
         <details>
           <summary>コードを見る(答え): isRetryableGitHubError / toErrorCode</summary>
-          <pre><code>// ▼ reference/src/github/classify.ts(106行目〜)
-/** 再試行してよい失敗か。入力や権限の問題は何度やっても結果は変わらないので再試行しない。 */
-export function isRetryableGitHubError(error: GitHubApiError): boolean {
-  switch (error.kind) {
-    case 'rate_limit':
-    case 'unavailable':
-    case 'network':
-    case 'timeout':
-      return true;
-    case 'auth':
-    case 'permission':
-    case 'conflict':
-    case 'rejected':
-    case 'not_found':
-    case 'unknown':
-      return false;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/github/classify.ts(106行目〜)</span>
+<span class="tk-c">/** 再試行してよい失敗か。入力や権限の問題は何度やっても結果は変わらないので再試行しない。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">isRetryableGitHubError</span>(error: <span class="tk-t">GitHubApiError</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">switch</span> (error.kind) {
+    <span class="tk-k">case</span> <span class="tk-s">'rate_limit'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'unavailable'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'network'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'timeout'</span>:
+      <span class="tk-k">return</span> <span class="tk-k">true</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'auth'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'permission'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'conflict'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'rejected'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'not_found'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'unknown'</span>:
+      <span class="tk-k">return</span> <span class="tk-k">false</span>;
   }
 }
 
-// ▼ reference/src/github/classify.ts(124行目〜)
-/** GitHubの失敗の種類を、利用者に返すエラーコードに対応づける。 */
-export function toErrorCode(kind: GitHubErrorKind): ErrorCode {
-  switch (kind) {
-    case 'auth':
-      return 'GITHUB_AUTH_FAILED';
-    case 'permission':
-      return 'GITHUB_PERMISSION_DENIED';
-    case 'rate_limit':
-      return 'GITHUB_RATE_LIMITED';
-    case 'conflict':
-      return 'REPOSITORY_ALREADY_EXISTS';
-    case 'rejected':
-    case 'not_found':
-      return 'GITHUB_REJECTED';
-    case 'unavailable':
-    case 'network':
-      return 'GITHUB_UNAVAILABLE';
-    case 'timeout':
-      return 'GITHUB_TIMEOUT';
-    case 'unknown':
-      return 'INTERNAL_ERROR';
+<span class="tk-c">// ▼ reference/src/github/classify.ts(124行目〜)</span>
+<span class="tk-c">/** GitHubの失敗の種類を、利用者に返すエラーコードに対応づける。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">toErrorCode</span>(kind: <span class="tk-t">GitHubErrorKind</span>): <span class="tk-t">ErrorCode</span> {
+  <span class="tk-k">switch</span> (kind) {
+    <span class="tk-k">case</span> <span class="tk-s">'auth'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_AUTH_FAILED'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'permission'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_PERMISSION_DENIED'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'rate_limit'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_RATE_LIMITED'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'conflict'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'REPOSITORY_ALREADY_EXISTS'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'rejected'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'not_found'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_REJECTED'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'unavailable'</span>:
+    <span class="tk-k">case</span> <span class="tk-s">'network'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_UNAVAILABLE'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'timeout'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'GITHUB_TIMEOUT'</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'unknown'</span>:
+      <span class="tk-k">return</span> <span class="tk-s">'INTERNAL_ERROR'</span>;
   }
 }</code></pre>
         </details>
@@ -330,29 +393,81 @@ export function toErrorCode(kind: GitHubErrorKind): ErrorCode {
           >
           など)。オブジェクトは再帰でたどります。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="1 -4 628 94"
+            style="max-width: 628px"
+            role="img"
+            aria-label="キー名で丸ごと伏せる(`token`)、値の形で一部を伏せる(URL の認証情報)、`Error` は中身を取り出してから再帰する。元の値は変えない"
+          >
+            <defs>
+              <marker
+                id="ah19"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="223" y1="43" x2="343" y2="43" marker-end="url(#ah19)" />
+            <rect class="node" x="11" y="6" width="208" height="74" rx="8" />
+            <text x="115" y="25" class="" text-anchor="middle" dominant-baseline="central">
+              { token: 'abc…'
+            </text>
+            <text x="115" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              url: 'https://u:p@host'
+            </text>
+            <text x="115" y="61" class="" text-anchor="middle" dominant-baseline="central">
+              err: Error }
+            </text>
+            <rect class="node ok" x="347" y="6" width="272" height="74" rx="8" />
+            <text x="483" y="25" class="" text-anchor="middle" dominant-baseline="central">
+              { token: '[REDACTED]'
+            </text>
+            <text x="483" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              url: 'https://[REDACTED]@host'
+            </text>
+            <text x="483" y="61" class="" text-anchor="middle" dominant-baseline="central">
+              err: { name, message, … } }
+            </text>
+            <text x="283" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              redactSecrets(コピー)
+            </text>
+          </svg>
+          <figcaption>
+            キー名で丸ごと伏せる(<code>token</code>)、値の形で一部を伏せる(URL の認証情報)、<code
+              >Error</code
+            >
+            は中身を取り出してから再帰する。元の値は変えない
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): パターンと redactString</summary>
-          <pre><code>// ▼ reference/src/logging/redact.ts(5行目〜)
-/** 値そのものが秘密情報の形をしているもの(GitHubのトークン、Bearer、URL内の認証情報)。 */
-const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
-  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  /\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
-  /(https?:\/\/)[^\s/@:]+:[^\s/@]+@/g,
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/logging/redact.ts(5行目〜)</span>
+<span class="tk-c">/** 値そのものが秘密情報の形をしているもの(GitHubのトークン、Bearer、URL内の認証情報)。 */</span>
+<span class="tk-k">const</span> <span class="tk-n">SECRET_VALUE_PATTERNS</span>: <span class="tk-k">readonly</span> <span class="tk-t">RegExp</span>[] = [
+  <span class="tk-s">/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g</span>,
+  <span class="tk-s">/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g</span>,
+  <span class="tk-s">/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi</span>,
+  <span class="tk-s">/(https?:\/\/)[^\s/@:]+:[^\s/@]+@/g</span>,
 ];
-// ▼ reference/src/logging/redact.ts(13行目〜)
-/** キー名から「中身を見ずに隠すべき」と判断するもの。 */
-const SECRET_KEY_PATTERN =
-  /token|secret|password|passwd|authorization|api[-_]?key|cookie|private[-_]?key/i;
+<span class="tk-c">// ▼ reference/src/logging/redact.ts(13行目〜)</span>
+<span class="tk-c">/** キー名から「中身を見ずに隠すべき」と判断するもの。 */</span>
+<span class="tk-k">const</span> <span class="tk-n">SECRET_KEY_PATTERN</span> =
+  <span class="tk-s">/token|secret|password|passwd|authorization|api[-_]?key|cookie|private[-_]?key/i</span>;
 
-// ▼ reference/src/logging/redact.ts(17行目〜)
-export function redactString(value: string): string {
-  return SECRET_VALUE_PATTERNS.reduce(
+<span class="tk-c">// ▼ reference/src/logging/redact.ts(17行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">redactString</span>(value: <span class="tk-k">string</span>): <span class="tk-k">string</span> {
+  <span class="tk-k">return</span> <span class="tk-n">SECRET_VALUE_PATTERNS</span>.<span class="tk-f">reduce</span>(
     (acc, pattern) =&gt;
-      acc.replace(pattern, (_m, prefix: unknown) =&gt;
-        typeof prefix === 'string' &amp;&amp; prefix.startsWith('http')
-          ? `${prefix}${REDACTED}@`
-          : REDACTED,
+      acc.<span class="tk-f">replace</span>(pattern, (_m, prefix: <span class="tk-k">unknown</span>) =&gt;
+        <span class="tk-k">typeof</span> prefix === <span class="tk-s">'string'</span> &amp;&amp; prefix.<span class="tk-f">startsWith</span>(<span class="tk-s">'http'</span>)
+          ? <span class="tk-s">`${prefix}${REDACTED}@`</span>
+          : <span class="tk-n">REDACTED</span>,
       ),
     value,
   );
@@ -360,36 +475,36 @@ export function redactString(value: string): string {
         </details>
         <details>
           <summary>コードを見る(答え): redactSecrets</summary>
-          <pre><code>// ▼ reference/src/logging/redact.ts(29行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/logging/redact.ts(29行目〜)</span>
+<span class="tk-c">/**
  * ログに出す値から秘密情報を除いたコピーを返す(元の値は変更しない)。
  * - キー名が SECRET_KEY_PATTERN に一致する値は丸ごと隠す
  * - 文字列は SECRET_VALUE_PATTERNS に一致する部分を隠す
  * - Error は name / message / stack(を処理したもの)と cause を辿る
  * - 循環参照と深すぎる階層で止まる
- */
-export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet&lt;object&gt;()): unknown {
-  if (typeof value === 'string') return redactString(value);
-  if (typeof value !== 'object' || value === null) return value;
-  if (depth &gt;= MAX_DEPTH) return '[TRUNCATED]';
-  if (seen.has(value)) return '[CIRCULAR]';
-  seen.add(value);
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">redactSecrets</span>(value: <span class="tk-k">unknown</span>, depth = <span class="tk-n">0</span>, seen = <span class="tk-k">new</span> <span class="tk-t">WeakSet</span>&lt;<span class="tk-k">object</span>&gt;()): <span class="tk-k">unknown</span> {
+  <span class="tk-k">if</span> (<span class="tk-k">typeof</span> value === <span class="tk-s">'string'</span>) <span class="tk-k">return</span> <span class="tk-f">redactString</span>(value);
+  <span class="tk-k">if</span> (<span class="tk-k">typeof</span> value !== <span class="tk-s">'object'</span> || value === <span class="tk-k">null</span>) <span class="tk-k">return</span> value;
+  <span class="tk-k">if</span> (depth &gt;= <span class="tk-n">MAX_DEPTH</span>) <span class="tk-k">return</span> <span class="tk-s">'[TRUNCATED]'</span>;
+  <span class="tk-k">if</span> (seen.<span class="tk-f">has</span>(value)) <span class="tk-k">return</span> <span class="tk-s">'[CIRCULAR]'</span>;
+  seen.<span class="tk-f">add</span>(value);
 
-  if (value instanceof Error) {
-    return {
+  <span class="tk-k">if</span> (value <span class="tk-k">instanceof</span> <span class="tk-t">Error</span>) {
+    <span class="tk-k">return</span> {
       name: value.name,
-      message: redactString(value.message),
-      ...(value.stack === undefined ? {} : { stack: redactString(value.stack) }),
-      ...(value.cause === undefined ? {} : { cause: redactSecrets(value.cause, depth + 1, seen) }),
+      message: <span class="tk-f">redactString</span>(value.message),
+      ...(value.stack === <span class="tk-k">undefined</span> ? {} : { stack: <span class="tk-f">redactString</span>(value.stack) }),
+      ...(value.cause === <span class="tk-k">undefined</span> ? {} : { cause: <span class="tk-f">redactSecrets</span>(value.cause, depth + <span class="tk-n">1</span>, seen) }),
     };
   }
-  if (Array.isArray(value)) return value.map((v) =&gt; redactSecrets(v, depth + 1, seen));
+  <span class="tk-k">if</span> (<span class="tk-t">Array</span>.<span class="tk-f">isArray</span>(value)) <span class="tk-k">return</span> value.<span class="tk-f">map</span>((v) =&gt; <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen));
 
-  const out: Record&lt;string, unknown&gt; = {};
-  for (const [key, v] of Object.entries(value)) {
-    out[key] = SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(v, depth + 1, seen);
+  <span class="tk-k">const</span> out: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">unknown</span>&gt; = {};
+  <span class="tk-k">for</span> (<span class="tk-k">const</span> [key, v] <span class="tk-k">of</span> <span class="tk-t">Object</span>.<span class="tk-f">entries</span>(value)) {
+    out[key] = <span class="tk-n">SECRET_KEY_PATTERN</span>.<span class="tk-f">test</span>(key) ? <span class="tk-n">REDACTED</span> : <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen);
   }
-  return out;
+  <span class="tk-k">return</span> out;
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -415,95 +530,137 @@ export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet&lt;o
           を呼ぶたびに同じ処理(タイムアウト・分類・ログ・再試行)が要るので、1つにまとめます。課題03の
           <code>retry</code> の中で <code>withTimeout</code> を呼ぶ入れ子です。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="-2 -2 606 196"
+            style="max-width: 606px"
+            role="img"
+            aria-label="外側から順に包む。タイムアウトは1回の試行ごと、再試行は全体に掛かる。失敗は `classifyGitHubError` で分類してから外に出す"
+          >
+            <defs>
+              <marker
+                id="ah20"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <rect class="node" x="0" y="0" width="600" height="190" rx="8" />
+            <text x="12" y="16" class="" text-anchor="start" dominant-baseline="central">
+              retry: 回数・待ち時間・再試行するかの判断
+            </text>
+            <rect class="node" x="18" y="30" width="564" height="142" rx="8" />
+            <text x="30" y="46" class="" text-anchor="start" dominant-baseline="central">
+              1回の試行: 失敗を分類し、成否と所要時間をログに出す
+            </text>
+            <rect class="node" x="36" y="60" width="528" height="94" rx="8" />
+            <text x="48" y="76" class="" text-anchor="start" dominant-baseline="central">
+              withTimeout: 1回ごとの時間制限
+            </text>
+            <rect class="node key" x="54" y="90" width="492" height="46" rx="8" />
+            <text x="300" y="113" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub の呼び出し(fn)
+            </text>
+          </svg>
+          <figcaption>
+            外側から順に包む。タイムアウトは1回の試行ごと、再試行は全体に掛かる。失敗は
+            <code>classifyGitHubError</code> で分類してから外に出す
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): クラスの宣言とコンストラクタ</summary>
-          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(28行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(28行目〜)</span>
+<span class="tk-c">/**
  * タイムアウト・リトライ・「結果が分からない失敗」への対処を持つプロビジョナー。
  *
  * 重要な考え方:
  *   POST(作成)をタイムアウトした後に再試行して「すでに存在する(conflict)」と言われた場合、
  *   最初のリクエストが実は成功していたのかもしれない。
  *   その場合は GitHub 上のリポジトリの作成日時を見て、今回の処理で作られたものか判定する。
- */
-export class ResilientProvisioner implements RepositoryProvisioner {
-  private readonly skewToleranceMs: number;
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">class</span> <span class="tk-t">ResilientProvisioner</span> <span class="tk-k">implements</span> <span class="tk-t">RepositoryProvisioner</span> {
+  <span class="tk-k">private</span> <span class="tk-k">readonly</span> skewToleranceMs: <span class="tk-k">number</span>;
 
-  // ▼ reference/src/provisioning/resilient-provisioner.ts(39行目〜)
-  constructor(private readonly options: ResilientProvisionerOptions) {
-    this.skewToleranceMs = options.skewToleranceMs ?? 60_000;
+  <span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(39行目〜)</span>
+  <span class="tk-f">constructor</span>(<span class="tk-k">private</span> <span class="tk-k">readonly</span> options: <span class="tk-t">ResilientProvisionerOptions</span>) {
+    <span class="tk-k">this</span>.skewToleranceMs = options.skewToleranceMs ?? <span class="tk-n">60_000</span>;
   }
-  // ...以下のメソッド
+  <span class="tk-c">// ...以下のメソッド</span>
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): call と toFailure</summary>
-          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(146行目〜)
-/** タイムアウト + リトライ + エラー分類 + ログ をまとめた共通の呼び出し口。 */
-private call&lt;T&gt;(
-  operation: string,
-  context: ProvisionContext,
-  fn: (signal: AbortSignal) =&gt; Promise&lt;T&gt;,
-  recover?: (error: GitHubApiError) =&gt; Promise&lt;T | undefined&gt;,
-): Promise&lt;T&gt; {
-  const log = context.logger;
-  return retry(
-    async (attempt) =&gt; {
-      const started = performance.now();
-      try {
-        const value = await withTimeout(fn, this.options.timeoutMs, `GitHub ${operation}`);
-        log.info(
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(146行目〜)</span>
+<span class="tk-c">/** タイムアウト + リトライ + エラー分類 + ログ をまとめた共通の呼び出し口。 */</span>
+<span class="tk-k">private</span> <span class="tk-f">call</span>&lt;<span class="tk-t">T</span>&gt;(
+  operation: <span class="tk-k">string</span>,
+  context: <span class="tk-t">ProvisionContext</span>,
+  fn: (signal: <span class="tk-t">AbortSignal</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt;,
+  recover?: (error: <span class="tk-t">GitHubApiError</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span> | <span class="tk-k">undefined</span>&gt;,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt; {
+  <span class="tk-k">const</span> log = context.logger;
+  <span class="tk-k">return</span> <span class="tk-f">retry</span>(
+    <span class="tk-k">async</span> (attempt) =&gt; {
+      <span class="tk-k">const</span> started = performance.<span class="tk-f">now</span>();
+      <span class="tk-k">try</span> {
+        <span class="tk-k">const</span> value = <span class="tk-k">await</span> <span class="tk-f">withTimeout</span>(fn, <span class="tk-k">this</span>.options.timeoutMs, <span class="tk-s">`GitHub ${operation}`</span>);
+        log.<span class="tk-f">info</span>(
           {
             requestId: context.requestId,
             operation,
             attempt,
-            outcome: 'ok',
-            durationMs: Math.round(performance.now() - started),
+            outcome: <span class="tk-s">'ok'</span>,
+            durationMs: <span class="tk-t">Math</span>.<span class="tk-f">round</span>(performance.<span class="tk-f">now</span>() - started),
           },
-          'GitHub API呼び出し成功',
+          <span class="tk-s">'GitHub API呼び出し成功'</span>,
         );
-        return value;
-      } catch (raw) {
-        const error = classifyGitHubError(raw);
-        log.warn(
+        <span class="tk-k">return</span> value;
+      } <span class="tk-k">catch</span> (raw) {
+        <span class="tk-k">const</span> error = <span class="tk-f">classifyGitHubError</span>(raw);
+        log.<span class="tk-f">warn</span>(
           {
             requestId: context.requestId,
             operation,
             attempt,
-            outcome: 'error',
+            outcome: <span class="tk-s">'error'</span>,
             kind: error.kind,
             status: error.status,
-            durationMs: Math.round(performance.now() - started),
+            durationMs: <span class="tk-t">Math</span>.<span class="tk-f">round</span>(performance.<span class="tk-f">now</span>() - started),
           },
-          'GitHub API呼び出し失敗',
+          <span class="tk-s">'GitHub API呼び出し失敗'</span>,
         );
-        const recovered = await recover?.(error);
-        if (recovered !== undefined) return recovered;
-        throw error;
+        <span class="tk-k">const</span> recovered = <span class="tk-k">await</span> recover?.(error);
+        <span class="tk-k">if</span> (recovered !== <span class="tk-k">undefined</span>) <span class="tk-k">return</span> recovered;
+        <span class="tk-k">throw</span> error;
       }
     },
     {
-      policy: this.options.retryPolicy,
-      isRetryable: (e) =&gt; e instanceof GitHubApiError &amp;&amp; isRetryableGitHubError(e),
-      delayHintMs: (e) =&gt; (e instanceof GitHubApiError ? e.retryAfterMs : undefined),
-      ...(this.options.sleep ? { sleep: this.options.sleep } : {}),
-      ...(this.options.random ? { random: this.options.random } : {}),
+      policy: <span class="tk-k">this</span>.options.retryPolicy,
+      isRetryable: (e) =&gt; e <span class="tk-k">instanceof</span> <span class="tk-t">GitHubApiError</span> &amp;&amp; <span class="tk-f">isRetryableGitHubError</span>(e),
+      delayHintMs: (e) =&gt; (e <span class="tk-k">instanceof</span> <span class="tk-t">GitHubApiError</span> ? e.retryAfterMs : <span class="tk-k">undefined</span>),
+      ...(<span class="tk-k">this</span>.options.sleep ? { sleep: <span class="tk-k">this</span>.options.sleep } : {}),
+      ...(<span class="tk-k">this</span>.options.random ? { random: <span class="tk-k">this</span>.options.random } : {}),
       onRetry: ({ attempt, delayMs }) =&gt;
-        log.info(
+        log.<span class="tk-f">info</span>(
           { requestId: context.requestId, operation, attempt, delayMs },
-          'GitHub API呼び出しを再試行',
+          <span class="tk-s">'GitHub API呼び出しを再試行'</span>,
         ),
     },
   );
 }
 
-// ▼ reference/src/provisioning/resilient-provisioner.ts(204行目〜)
-private toFailure(error: unknown): ProvisionFailure {
-  const inner = error instanceof RetryExhaustedError ? error.lastError : error;
-  if (inner instanceof GitHubApiError) {
-    return { code: toErrorCode(inner.kind), cause: inner };
+<span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(204行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-f">toFailure</span>(error: <span class="tk-k">unknown</span>): <span class="tk-t">ProvisionFailure</span> {
+  <span class="tk-k">const</span> inner = error <span class="tk-k">instanceof</span> <span class="tk-t">RetryExhaustedError</span> ? error.lastError : error;
+  <span class="tk-k">if</span> (inner <span class="tk-k">instanceof</span> <span class="tk-t">GitHubApiError</span>) {
+    <span class="tk-k">return</span> { code: <span class="tk-f">toErrorCode</span>(inner.kind), cause: inner };
   }
-  return { code: 'INTERNAL_ERROR', cause: error };
+  <span class="tk-k">return</span> { code: <span class="tk-s">'INTERNAL_ERROR'</span>, cause: error };
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -529,116 +686,190 @@ private toFailure(error: unknown): ProvisionFailure {
           >
           が返ったときや諦めるときに、実際の状態を確認します。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 640 526"
+            style="max-width: 640px"
+            role="img"
+            aria-label="タイムアウトは「失敗」ではなく「不明」。重複と言われても、作成日時を確かめてから判断する"
+          >
+            <defs>
+              <marker
+                id="ah21"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="life" x1="160" y1="44" x2="160" y2="518" />
+            <rect class="node key" x="72" y="8" width="175" height="36" rx="8" />
+            <text x="160" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              ResilientProvisioner
+            </text>
+            <line class="life" x1="480" y1="44" x2="480" y2="518" />
+            <rect class="node key" x="415" y="8" width="130" height="36" rx="8" />
+            <text x="480" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub
+            </text>
+            <line class="e" x1="164" y1="72" x2="474" y2="72" marker-end="url(#ah21)" />
+            <text x="320" y="61" class="el" text-anchor="middle" dominant-baseline="central">
+              POST 作成(1回目)
+            </text>
+            <rect class="node note ok" x="400" y="104" width="159" height="32" rx="6" />
+            <text x="480" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              リポジトリは作られた
+            </text>
+            <line class="e bad" x1="476" y1="172" x2="166" y2="172" marker-end="url(#ah21)" />
+            <text x="320" y="161" class="el" text-anchor="middle" dominant-baseline="central">
+              応答が届かない(タイムアウト)
+            </text>
+            <rect class="node note" x="71" y="204" width="178" height="32" rx="6" />
+            <text x="160" y="220" class="" text-anchor="middle" dominant-baseline="central">
+              ambiguous な失敗を記録
+            </text>
+            <line class="e" x1="164" y1="272" x2="474" y2="272" marker-end="url(#ah21)" />
+            <text x="320" y="261" class="el" text-anchor="middle" dominant-baseline="central">
+              POST 作成(再試行)
+            </text>
+            <line class="e bad" x1="476" y1="318" x2="166" y2="318" marker-end="url(#ah21)" />
+            <text x="320" y="307" class="el" text-anchor="middle" dominant-baseline="central">
+              422 already exists(conflict)
+            </text>
+            <line class="e" x1="164" y1="364" x2="474" y2="364" marker-end="url(#ah21)" />
+            <text x="320" y="353" class="el" text-anchor="middle" dominant-baseline="central">
+              GET リポジトリ
+            </text>
+            <line class="e" x1="476" y1="410" x2="166" y2="410" marker-end="url(#ah21)" />
+            <text x="320" y="399" class="el" text-anchor="middle" dominant-baseline="central">
+              createdAt
+            </text>
+            <rect class="node note ok" x="45" y="442" width="230" height="50" rx="6" />
+            <text x="160" y="458" class="" text-anchor="middle" dominant-baseline="central">
+              createdAt ≥ 開始時刻 − 許容幅
+            </text>
+            <text x="160" y="476" class="" text-anchor="middle" dominant-baseline="central">
+              → 今回作ったもの = 成功
+            </text>
+          </svg>
+          <figcaption>
+            タイムアウトは「失敗」ではなく「不明」。重複と言われても、作成日時を確かめてから判断する
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): provision / reconcile</summary>
-          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(43行目〜)
-async provision(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
-  let ambiguousSeen = false;
-  try {
-    if (spec.ownerType === 'user') {
-      const login = await this.call('getAuthenticatedLogin', context, (signal) =&gt;
-        this.options.github.getAuthenticatedLogin({ signal }),
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(43行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">provision</span>(spec: <span class="tk-t">RepositorySpec</span>, context: <span class="tk-t">ProvisionContext</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">ProvisionResult</span>&gt; {
+  <span class="tk-k">let</span> ambiguousSeen = <span class="tk-k">false</span>;
+  <span class="tk-k">try</span> {
+    <span class="tk-k">if</span> (spec.ownerType === <span class="tk-s">'user'</span>) {
+      <span class="tk-k">const</span> login = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">call</span>(<span class="tk-s">'getAuthenticatedLogin'</span>, context, (signal) =&gt;
+        <span class="tk-k">this</span>.options.github.<span class="tk-f">getAuthenticatedLogin</span>({ signal }),
       );
-      if (login.toLowerCase() !== spec.owner.toLowerCase()) {
-        return err({ code: 'OWNER_MISMATCH' });
+      <span class="tk-k">if</span> (login.<span class="tk-f">toLowerCase</span>() !== spec.owner.<span class="tk-f">toLowerCase</span>()) {
+        <span class="tk-k">return</span> <span class="tk-f">err</span>({ code: <span class="tk-s">'OWNER_MISMATCH'</span> });
       }
     }
 
-    const repository = await this.call(
-      'createRepository',
+    <span class="tk-k">const</span> repository = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">call</span>(
+      <span class="tk-s">'createRepository'</span>,
       context,
-      (signal) =&gt; this.options.github.createRepository(spec, { signal }),
-      async (error) =&gt; {
+      (signal) =&gt; <span class="tk-k">this</span>.options.github.<span class="tk-f">createRepository</span>(spec, { signal }),
+      <span class="tk-k">async</span> (error) =&gt; {
         ambiguousSeen ||= error.ambiguous;
-        if (error.kind === 'conflict' &amp;&amp; ambiguousSeen) {
-          const existing = await this.lookup(spec, context);
-          if (existing &amp;&amp; this.isCreatedByThisRun(existing, context)) {
-            context.logger.warn(
+        <span class="tk-k">if</span> (error.kind === <span class="tk-s">'conflict'</span> &amp;&amp; ambiguousSeen) {
+          <span class="tk-k">const</span> existing = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">lookup</span>(spec, context);
+          <span class="tk-k">if</span> (existing &amp;&amp; <span class="tk-k">this</span>.<span class="tk-f">isCreatedByThisRun</span>(existing, context)) {
+            context.logger.<span class="tk-f">warn</span>(
               { requestId: context.requestId },
-              '再試行中に conflict を受信。作成日時から、以前の試行で作成済みと判断',
+              <span class="tk-s">'再試行中に conflict を受信。作成日時から、以前の試行で作成済みと判断'</span>,
             );
-            return existing;
+            <span class="tk-k">return</span> existing;
           }
         }
-        return undefined;
+        <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
       },
     );
-    return ok(await this.finish(spec, repository, context));
-  } catch (error) {
-    const failure = this.toFailure(error);
-    // 結果が分からない失敗で終わった場合、最後に一度だけ「作られていないか」確認する。
-    if (ambiguousSeen &amp;&amp; failure.code !== 'REPOSITORY_ALREADY_EXISTS') {
-      const recovered = await this.tryLookup(spec, context);
-      if (recovered) return ok(await this.finish(spec, recovered, context));
+    <span class="tk-k">return</span> <span class="tk-f">ok</span>(<span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">finish</span>(spec, repository, context));
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">const</span> failure = <span class="tk-k">this</span>.<span class="tk-f">toFailure</span>(error);
+    <span class="tk-c">// 結果が分からない失敗で終わった場合、最後に一度だけ「作られていないか」確認する。</span>
+    <span class="tk-k">if</span> (ambiguousSeen &amp;&amp; failure.code !== <span class="tk-s">'REPOSITORY_ALREADY_EXISTS'</span>) {
+      <span class="tk-k">const</span> recovered = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">tryLookup</span>(spec, context);
+      <span class="tk-k">if</span> (recovered) <span class="tk-k">return</span> <span class="tk-f">ok</span>(<span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">finish</span>(spec, recovered, context));
     }
-    return err(failure);
+    <span class="tk-k">return</span> <span class="tk-f">err</span>(failure);
   }
 }
 
-// ▼ reference/src/provisioning/resilient-provisioner.ts(86行目〜)
-async reconcile(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
-  try {
-    const existing = await this.call('getRepository', context, (signal) =&gt;
-      this.options.github.getRepository(spec.owner, spec.name, { signal }),
+<span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(86行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">reconcile</span>(spec: <span class="tk-t">RepositorySpec</span>, context: <span class="tk-t">ProvisionContext</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">ProvisionResult</span>&gt; {
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> existing = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">call</span>(<span class="tk-s">'getRepository'</span>, context, (signal) =&gt;
+      <span class="tk-k">this</span>.options.github.<span class="tk-f">getRepository</span>(spec.owner, spec.name, { signal }),
     );
-    if (existing === null) return err({ code: 'INTERRUPTED' });
-    if (!this.isCreatedByThisRun(existing, context))
-      return err({ code: 'REPOSITORY_ALREADY_EXISTS' });
-    return ok(await this.finish(spec, existing, context));
-  } catch (error) {
-    return err(this.toFailure(error));
+    <span class="tk-k">if</span> (existing === <span class="tk-k">null</span>) <span class="tk-k">return</span> <span class="tk-f">err</span>({ code: <span class="tk-s">'INTERRUPTED'</span> });
+    <span class="tk-k">if</span> (!<span class="tk-k">this</span>.<span class="tk-f">isCreatedByThisRun</span>(existing, context))
+      <span class="tk-k">return</span> <span class="tk-f">err</span>({ code: <span class="tk-s">'REPOSITORY_ALREADY_EXISTS'</span> });
+    <span class="tk-k">return</span> <span class="tk-f">ok</span>(<span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">finish</span>(spec, existing, context));
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">return</span> <span class="tk-f">err</span>(<span class="tk-k">this</span>.<span class="tk-f">toFailure</span>(error));
   }
 }</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): finish と確認用の関数</summary>
-          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(100行目〜)
-/** topics を設定する。失敗してもリポジトリ自体は作成済みなので、警告として返す。 */
-private async finish(
-  spec: RepositorySpec,
-  repository: GitHubRepositoryInfo,
-  context: ProvisionContext,
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(100行目〜)</span>
+<span class="tk-c">/** topics を設定する。失敗してもリポジトリ自体は作成済みなので、警告として返す。 */</span>
+<span class="tk-k">private</span> <span class="tk-k">async</span> <span class="tk-f">finish</span>(
+  spec: <span class="tk-t">RepositorySpec</span>,
+  repository: <span class="tk-t">GitHubRepositoryInfo</span>,
+  context: <span class="tk-t">ProvisionContext</span>,
 ) {
-  const warnings: string[] = [];
-  if (spec.topics.length &gt; 0) {
-    try {
-      await this.call('replaceTopics', context, (signal) =&gt;
-        this.options.github.replaceTopics(spec.owner, spec.name, spec.topics, { signal }),
+  <span class="tk-k">const</span> warnings: <span class="tk-k">string</span>[] = [];
+  <span class="tk-k">if</span> (spec.topics.length &gt; <span class="tk-n">0</span>) {
+    <span class="tk-k">try</span> {
+      <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">call</span>(<span class="tk-s">'replaceTopics'</span>, context, (signal) =&gt;
+        <span class="tk-k">this</span>.options.github.<span class="tk-f">replaceTopics</span>(spec.owner, spec.name, spec.topics, { signal }),
       );
-    } catch (error) {
-      warnings.push('TOPICS_NOT_APPLIED');
-      context.logger.warn(
-        { requestId: context.requestId, err: this.toFailure(error).cause },
-        'topicsの設定に失敗',
+    } <span class="tk-k">catch</span> (error) {
+      warnings.<span class="tk-f">push</span>(<span class="tk-s">'TOPICS_NOT_APPLIED'</span>);
+      context.logger.<span class="tk-f">warn</span>(
+        { requestId: context.requestId, err: <span class="tk-k">this</span>.<span class="tk-f">toFailure</span>(error).cause },
+        <span class="tk-s">'topicsの設定に失敗'</span>,
       );
     }
   }
-  return { repository, warnings };
+  <span class="tk-k">return</span> { repository, warnings };
 }
 
-// ▼ reference/src/provisioning/resilient-provisioner.ts(123行目〜)
-private isCreatedByThisRun(repo: GitHubRepositoryInfo, context: ProvisionContext): boolean {
-  return Date.parse(repo.createdAt) &gt;= Date.parse(context.startedAt) - this.skewToleranceMs;
+<span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(123行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-f">isCreatedByThisRun</span>(repo: <span class="tk-t">GitHubRepositoryInfo</span>, context: <span class="tk-t">ProvisionContext</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">return</span> <span class="tk-t">Date</span>.<span class="tk-f">parse</span>(repo.createdAt) &gt;= <span class="tk-t">Date</span>.<span class="tk-f">parse</span>(context.startedAt) - <span class="tk-k">this</span>.skewToleranceMs;
 }
 
-// ▼ reference/src/provisioning/resilient-provisioner.ts(127行目〜)
-private lookup(spec: RepositorySpec, context: ProvisionContext) {
-  return this.call('getRepository', context, (signal) =&gt;
-    this.options.github.getRepository(spec.owner, spec.name, { signal }),
+<span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(127行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-f">lookup</span>(spec: <span class="tk-t">RepositorySpec</span>, context: <span class="tk-t">ProvisionContext</span>) {
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">call</span>(<span class="tk-s">'getRepository'</span>, context, (signal) =&gt;
+    <span class="tk-k">this</span>.options.github.<span class="tk-f">getRepository</span>(spec.owner, spec.name, { signal }),
   );
 }
 
-// ▼ reference/src/provisioning/resilient-provisioner.ts(133行目〜)
-private async tryLookup(spec: RepositorySpec, context: ProvisionContext) {
-  try {
-    const repo = await withTimeout(
-      (signal) =&gt; this.options.github.getRepository(spec.owner, spec.name, { signal }),
-      this.options.timeoutMs,
-      'GitHub getRepository',
+<span class="tk-c">// ▼ reference/src/provisioning/resilient-provisioner.ts(133行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-k">async</span> <span class="tk-f">tryLookup</span>(spec: <span class="tk-t">RepositorySpec</span>, context: <span class="tk-t">ProvisionContext</span>) {
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> repo = <span class="tk-k">await</span> <span class="tk-f">withTimeout</span>(
+      (signal) =&gt; <span class="tk-k">this</span>.options.github.<span class="tk-f">getRepository</span>(spec.owner, spec.name, { signal }),
+      <span class="tk-k">this</span>.options.timeoutMs,
+      <span class="tk-s">'GitHub getRepository'</span>,
     );
-    return repo &amp;&amp; this.isCreatedByThisRun(repo, context) ? repo : null;
-  } catch {
-    return null;
+    <span class="tk-k">return</span> repo &amp;&amp; <span class="tk-k">this</span>.<span class="tk-f">isCreatedByThisRun</span>(repo, context) ? repo : <span class="tk-k">null</span>;
+  } <span class="tk-k">catch</span> {
+    <span class="tk-k">return</span> <span class="tk-k">null</span>;
   }
 }</code></pre>
         </details>
@@ -690,7 +921,7 @@ private async tryLookup(spec: RepositorySpec, context: ProvisionContext) {
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 08</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 08</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>

@@ -112,105 +112,182 @@
           下は解説用に書いたサンプルです。完成形の
           <code>retry</code> で全部通り、10種類のミュータントをすべて検出することを確認しています。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="30 5 498 248"
+            style="max-width: 498px"
+            role="img"
+            aria-label="`npm run exercise -- 07` は、同じテストを完成形と10個のミュータントに当てる。見逃した数だけ、確認していない観点がある"
+          >
+            <defs>
+              <marker
+                id="ah17"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="194" y1="215" x2="352" y2="215" marker-end="url(#ah17)" />
+            <line class="e" x1="194" y1="129" x2="358" y2="129" marker-end="url(#ah17)" />
+            <line class="e" x1="194" y1="43" x2="352" y2="43" marker-end="url(#ah17)" />
+            <rect class="node ok" x="40" y="24" width="150" height="38" rx="8" />
+            <text x="115" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              完成形の retry
+            </text>
+            <rect class="node ok" x="356" y="15" width="162" height="56" rx="8" />
+            <text x="437" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              テストが全部通る
+            </text>
+            <text x="437" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              = テスト自体が正しい
+            </text>
+            <rect class="node bad" x="40" y="101" width="150" height="56" rx="8" />
+            <text x="115" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              ミュータント
+            </text>
+            <text x="115" y="138" class="" text-anchor="middle" dominant-baseline="central">
+              &gt;= を &gt; に変える
+            </text>
+            <rect class="node ok" x="362" y="101" width="150" height="56" rx="8" />
+            <text x="437" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              テストが失敗する
+            </text>
+            <text x="437" y="138" class="" text-anchor="middle" dominant-baseline="central">
+              = バグを検出
+            </text>
+            <rect class="node bad" x="40" y="187" width="150" height="56" rx="8" />
+            <text x="115" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              ミュータント
+            </text>
+            <text x="115" y="224" class="" text-anchor="middle" dominant-baseline="central">
+              Jitter を外す
+            </text>
+            <rect class="node bad" x="356" y="187" width="161" height="56" rx="8" />
+            <text x="437" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              テストが通ってしまう
+            </text>
+            <text x="437" y="224" class="" text-anchor="middle" dominant-baseline="central">
+              = 見逃し
+            </text>
+            <text x="273" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              テストを実行
+            </text>
+            <text x="276" y="118" class="el" text-anchor="middle" dominant-baseline="central">
+              テストを実行
+            </text>
+            <text x="273" y="204" class="el" text-anchor="middle" dominant-baseline="central">
+              テストを実行
+            </text>
+          </svg>
+          <figcaption>
+            <code>npm run exercise -- 07</code>
+            は、同じテストを完成形と10個のミュータントに当てる。見逃した数だけ、確認していない観点がある
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): サンプルのテスト(starter/test/ex07-retry.test.ts)</summary>
-          <pre><code>import { describe, expect, it, vi } from 'vitest';
-import fc from 'fast-check';
-import { computeBackoffMs, retry, RetryExhaustedError } from '@app/async/retry.js';
+          <pre><code class="language-typescript"><span class="tk-k">import</span> { describe, expect, it, vi } <span class="tk-k">from</span> <span class="tk-s">'vitest'</span>;
+<span class="tk-k">import</span> fc <span class="tk-k">from</span> <span class="tk-s">'fast-check'</span>;
+<span class="tk-k">import</span> { computeBackoffMs, retry, <span class="tk-t">RetryExhaustedError</span> } <span class="tk-k">from</span> <span class="tk-s">'@app/async/retry.js'</span>;
 
-const policy = { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 1000 };
-const always = () =&gt; true;
+<span class="tk-k">const</span> policy = { maxAttempts: <span class="tk-n">3</span>, baseDelayMs: <span class="tk-n">100</span>, maxDelayMs: <span class="tk-n">1000</span> };
+<span class="tk-k">const</span> always = () =&gt; <span class="tk-k">true</span>;
 
-describe('computeBackoffMs', () =&gt; {
-  it('失敗回数が増えると、待ち時間の上限が2倍ずつ増え、maxDelayMs で頭打ちになる', () =&gt; {
-    const delays = [1, 2, 3, 10].map((n) =&gt; computeBackoffMs(n, policy, () =&gt; 0.5));
-    expect(delays).toEqual([50, 100, 200, 500]);
+<span class="tk-f">describe</span>(<span class="tk-s">'computeBackoffMs'</span>, () =&gt; {
+  <span class="tk-f">it</span>(<span class="tk-s">'失敗回数が増えると、待ち時間の上限が2倍ずつ増え、maxDelayMs で頭打ちになる'</span>, () =&gt; {
+    <span class="tk-k">const</span> delays = [<span class="tk-n">1</span>, <span class="tk-n">2</span>, <span class="tk-n">3</span>, <span class="tk-n">10</span>].<span class="tk-f">map</span>((n) =&gt; <span class="tk-f">computeBackoffMs</span>(n, policy, () =&gt; <span class="tk-n">0.5</span>));
+    <span class="tk-f">expect</span>(delays).<span class="tk-f">toEqual</span>([<span class="tk-n">50</span>, <span class="tk-n">100</span>, <span class="tk-n">200</span>, <span class="tk-n">500</span>]);
   });
 
-  it('random が 0 なら 0ms になる(Jitter が効いている)', () =&gt; {
-    expect(computeBackoffMs(3, policy, () =&gt; 0)).toBe(0);
+  <span class="tk-f">it</span>(<span class="tk-s">'random が 0 なら 0ms になる(Jitter が効いている)'</span>, () =&gt; {
+    <span class="tk-f">expect</span>(<span class="tk-f">computeBackoffMs</span>(<span class="tk-n">3</span>, policy, () =&gt; <span class="tk-n">0</span>)).<span class="tk-f">toBe</span>(<span class="tk-n">0</span>);
   });
 
-  it('性質: 結果は常に 0 以上 maxDelayMs 以下の整数', () =&gt; {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 30 }),
-        fc.double({ min: 0, max: 0.999, noNaN: true }),
+  <span class="tk-f">it</span>(<span class="tk-s">'性質: 結果は常に 0 以上 maxDelayMs 以下の整数'</span>, () =&gt; {
+    fc.<span class="tk-f">assert</span>(
+      fc.<span class="tk-f">property</span>(
+        fc.<span class="tk-f">integer</span>({ min: <span class="tk-n">1</span>, max: <span class="tk-n">30</span> }),
+        fc.<span class="tk-f">double</span>({ min: <span class="tk-n">0</span>, max: <span class="tk-n">0.999</span>, noNaN: <span class="tk-k">true</span> }),
         (attempt, r) =&gt; {
-          const ms = computeBackoffMs(attempt, policy, () =&gt; r);
-          expect(Number.isInteger(ms)).toBe(true);
-          expect(ms).toBeGreaterThanOrEqual(0);
-          expect(ms).toBeLessThanOrEqual(policy.maxDelayMs);
+          <span class="tk-k">const</span> ms = <span class="tk-f">computeBackoffMs</span>(attempt, policy, () =&gt; r);
+          <span class="tk-f">expect</span>(<span class="tk-t">Number</span>.<span class="tk-f">isInteger</span>(ms)).<span class="tk-f">toBe</span>(<span class="tk-k">true</span>);
+          <span class="tk-f">expect</span>(ms).<span class="tk-f">toBeGreaterThanOrEqual</span>(<span class="tk-n">0</span>);
+          <span class="tk-f">expect</span>(ms).<span class="tk-f">toBeLessThanOrEqual</span>(policy.maxDelayMs);
         },
       ),
     );
   });
 });
 
-describe('retry', () =&gt; {
-  it('失敗の後に成功したら、バックオフの時間だけ待って値を返し、onRetry で知らせる', async () =&gt; {
-    const error = new Error('temporary');
-    const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('ok');
-    const sleep = vi.fn(async (_ms: number) =&gt; {});
-    const onRetry = vi.fn();
+<span class="tk-f">describe</span>(<span class="tk-s">'retry'</span>, () =&gt; {
+  <span class="tk-f">it</span>(<span class="tk-s">'失敗の後に成功したら、バックオフの時間だけ待って値を返し、onRetry で知らせる'</span>, <span class="tk-k">async</span> () =&gt; {
+    <span class="tk-k">const</span> error = <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'temporary'</span>);
+    <span class="tk-k">const</span> fn = vi.<span class="tk-f">fn</span>().<span class="tk-f">mockRejectedValueOnce</span>(error).<span class="tk-f">mockResolvedValue</span>(<span class="tk-s">'ok'</span>);
+    <span class="tk-k">const</span> sleep = vi.<span class="tk-f">fn</span>(<span class="tk-k">async</span> (_ms: <span class="tk-k">number</span>) =&gt; {});
+    <span class="tk-k">const</span> onRetry = vi.<span class="tk-f">fn</span>();
 
-    await expect(
-      retry(fn, { policy, isRetryable: always, sleep, onRetry, random: () =&gt; 0.5 }),
-    ).resolves.toBe('ok');
+    <span class="tk-k">await</span> <span class="tk-f">expect</span>(
+      <span class="tk-f">retry</span>(fn, { policy, isRetryable: always, sleep, onRetry, random: () =&gt; <span class="tk-n">0.5</span> }),
+    ).resolves.<span class="tk-f">toBe</span>(<span class="tk-s">'ok'</span>);
 
-    expect(fn).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledWith(50);
-    expect(onRetry).toHaveBeenCalledWith({ attempt: 1, delayMs: 50, error });
+    <span class="tk-f">expect</span>(fn).<span class="tk-f">toHaveBeenCalledTimes</span>(<span class="tk-n">2</span>);
+    <span class="tk-f">expect</span>(sleep).<span class="tk-f">toHaveBeenCalledWith</span>(<span class="tk-n">50</span>);
+    <span class="tk-f">expect</span>(onRetry).<span class="tk-f">toHaveBeenCalledWith</span>({ attempt: <span class="tk-n">1</span>, delayMs: <span class="tk-n">50</span>, error });
   });
 
-  it('ちょうど maxAttempts 回で諦め、最後のエラーを持つ RetryExhaustedError を投げる', async () =&gt; {
-    const last = new Error('third');
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('first'))
-      .mockRejectedValueOnce(new Error('second'))
-      .mockRejectedValue(last);
+  <span class="tk-f">it</span>(<span class="tk-s">'ちょうど maxAttempts 回で諦め、最後のエラーを持つ RetryExhaustedError を投げる'</span>, <span class="tk-k">async</span> () =&gt; {
+    <span class="tk-k">const</span> last = <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'third'</span>);
+    <span class="tk-k">const</span> fn = vi
+      .<span class="tk-f">fn</span>()
+      .<span class="tk-f">mockRejectedValueOnce</span>(<span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'first'</span>))
+      .<span class="tk-f">mockRejectedValueOnce</span>(<span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'second'</span>))
+      .<span class="tk-f">mockRejectedValue</span>(last);
 
-    const thrown: unknown = await retry(fn, {
+    <span class="tk-k">const</span> thrown: <span class="tk-k">unknown</span> = <span class="tk-k">await</span> <span class="tk-f">retry</span>(fn, {
       policy,
       isRetryable: always,
-      sleep: async () =&gt; {},
-    }).catch((e: unknown) =&gt; e);
+      sleep: <span class="tk-k">async</span> () =&gt; {},
+    }).<span class="tk-k">catch</span>((e: <span class="tk-k">unknown</span>) =&gt; e);
 
-    expect(thrown).toBeInstanceOf(RetryExhaustedError);
-    expect((thrown as RetryExhaustedError).attempts).toBe(3);
-    expect((thrown as RetryExhaustedError).lastError).toBe(last);
-    expect(fn).toHaveBeenCalledTimes(3);
+    <span class="tk-f">expect</span>(thrown).<span class="tk-f">toBeInstanceOf</span>(<span class="tk-t">RetryExhaustedError</span>);
+    <span class="tk-f">expect</span>((thrown <span class="tk-k">as</span> <span class="tk-t">RetryExhaustedError</span>).attempts).<span class="tk-f">toBe</span>(<span class="tk-n">3</span>);
+    <span class="tk-f">expect</span>((thrown <span class="tk-k">as</span> <span class="tk-t">RetryExhaustedError</span>).lastError).<span class="tk-f">toBe</span>(last);
+    <span class="tk-f">expect</span>(fn).<span class="tk-f">toHaveBeenCalledTimes</span>(<span class="tk-n">3</span>);
   });
 
-  it('再試行できないエラーは、1回で、元のエラーのまま投げる', async () =&gt; {
-    const error = new Error('fatal');
-    const fn = vi.fn().mockRejectedValue(error);
+  <span class="tk-f">it</span>(<span class="tk-s">'再試行できないエラーは、1回で、元のエラーのまま投げる'</span>, <span class="tk-k">async</span> () =&gt; {
+    <span class="tk-k">const</span> error = <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'fatal'</span>);
+    <span class="tk-k">const</span> fn = vi.<span class="tk-f">fn</span>().<span class="tk-f">mockRejectedValue</span>(error);
 
-    await expect(
-      retry(fn, { policy, isRetryable: () =&gt; false, sleep: async () =&gt; {} }),
-    ).rejects.toBe(error);
-    expect(fn).toHaveBeenCalledTimes(1);
+    <span class="tk-k">await</span> <span class="tk-f">expect</span>(
+      <span class="tk-f">retry</span>(fn, { policy, isRetryable: () =&gt; <span class="tk-k">false</span>, sleep: <span class="tk-k">async</span> () =&gt; {} }),
+    ).rejects.<span class="tk-f">toBe</span>(error);
+    <span class="tk-f">expect</span>(fn).<span class="tk-f">toHaveBeenCalledTimes</span>(<span class="tk-n">1</span>);
   });
 
-  it('待ち時間のヒントがあれば、その時間だけ待つ', async () =&gt; {
-    const fn = vi.fn().mockRejectedValueOnce(new Error('limited')).mockResolvedValue('ok');
-    const sleep = vi.fn(async (_ms: number) =&gt; {});
+  <span class="tk-f">it</span>(<span class="tk-s">'待ち時間のヒントがあれば、その時間だけ待つ'</span>, <span class="tk-k">async</span> () =&gt; {
+    <span class="tk-k">const</span> fn = vi.<span class="tk-f">fn</span>().<span class="tk-f">mockRejectedValueOnce</span>(<span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'limited'</span>)).<span class="tk-f">mockResolvedValue</span>(<span class="tk-s">'ok'</span>);
+    <span class="tk-k">const</span> sleep = vi.<span class="tk-f">fn</span>(<span class="tk-k">async</span> (_ms: <span class="tk-k">number</span>) =&gt; {});
 
-    await retry(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; 700 });
+    <span class="tk-k">await</span> <span class="tk-f">retry</span>(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; <span class="tk-n">700</span> });
 
-    expect(sleep).toHaveBeenCalledWith(700);
+    <span class="tk-f">expect</span>(sleep).<span class="tk-f">toHaveBeenCalledWith</span>(<span class="tk-n">700</span>);
   });
 
-  it('ヒントが maxDelayMs を超えるなら、待たずに元のエラーを投げる', async () =&gt; {
-    const error = new Error('limited');
-    const fn = vi.fn().mockRejectedValue(error);
-    const sleep = vi.fn(async (_ms: number) =&gt; {});
+  <span class="tk-f">it</span>(<span class="tk-s">'ヒントが maxDelayMs を超えるなら、待たずに元のエラーを投げる'</span>, <span class="tk-k">async</span> () =&gt; {
+    <span class="tk-k">const</span> error = <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'limited'</span>);
+    <span class="tk-k">const</span> fn = vi.<span class="tk-f">fn</span>().<span class="tk-f">mockRejectedValue</span>(error);
+    <span class="tk-k">const</span> sleep = vi.<span class="tk-f">fn</span>(<span class="tk-k">async</span> (_ms: <span class="tk-k">number</span>) =&gt; {});
 
-    await expect(
-      retry(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; 5000 }),
-    ).rejects.toBe(error);
-    expect(sleep).not.toHaveBeenCalled();
+    <span class="tk-k">await</span> <span class="tk-f">expect</span>(
+      <span class="tk-f">retry</span>(fn, { policy, isRetryable: always, sleep, delayHintMs: () =&gt; <span class="tk-n">5000</span> }),
+    ).rejects.<span class="tk-f">toBe</span>(error);
+    <span class="tk-f">expect</span>(sleep).not.<span class="tk-f">toHaveBeenCalled</span>();
   });
 });</code></pre>
         </details>
@@ -264,7 +341,7 @@ describe('retry', () =&gt; {
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 07</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 07</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>

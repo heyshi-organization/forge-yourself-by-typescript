@@ -96,24 +96,89 @@
           課題01の判別可能Unionと同じ形です。判別子は <code>ok</code>(<code>true</code> か
           <code>false</code>)。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="17 14 465 239"
+            style="max-width: 465px"
+            role="img"
+            aria-label="判別子は `ok`。`ok(1)` は失敗しないので、エラーの型は `never`"
+          >
+            <defs>
+              <marker
+                id="ah4"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="375" y1="183" x2="375" y2="152" marker-end="url(#ah4)" />
+            <line class="e" x1="125" y1="183" x2="125" y2="152" marker-end="url(#ah4)" />
+            <line class="e" x1="283" y1="66" x2="342" y2="106" marker-end="url(#ah4)" />
+            <line class="e" x1="217" y1="66" x2="158" y2="106" marker-end="url(#ah4)" />
+            <rect class="node key" x="175" y="24" width="150" height="38" rx="8" />
+            <text x="250" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              Result&lt;T, E&gt;
+            </text>
+            <rect class="node ok" x="31" y="110" width="188" height="38" rx="8" />
+            <text x="125" y="129" class="" text-anchor="middle" dominant-baseline="central">
+              { ok: true, value: T }
+            </text>
+            <rect class="node bad" x="277" y="110" width="195" height="38" rx="8" />
+            <text x="375" y="129" class="" text-anchor="middle" dominant-baseline="central">
+              { ok: false, error: E }
+            </text>
+            <rect class="node" x="27" y="187" width="195" height="56" rx="8" />
+            <text x="125" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              ok(1)
+            </text>
+            <text x="125" y="224" class="" text-anchor="middle" dominant-baseline="central">
+              → Result&lt;number, never&gt;
+            </text>
+            <rect class="node" x="277" y="187" width="195" height="56" rx="8" />
+            <text x="375" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              err('x')
+            </text>
+            <text x="375" y="224" class="" text-anchor="middle" dominant-baseline="central">
+              → Result&lt;never, string&gt;
+            </text>
+            <text x="188" y="75" class="el" text-anchor="middle" dominant-baseline="central">
+              どちらか
+            </text>
+            <text x="133" y="168" class="el" text-anchor="start" dominant-baseline="central">
+              作る
+            </text>
+            <text x="383" y="168" class="el" text-anchor="start" dominant-baseline="central">
+              作る
+            </text>
+          </svg>
+          <figcaption>
+            判別子は <code>ok</code>。<code>ok(1)</code> は失敗しないので、エラーの型は
+            <code>never</code>
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): Result / ok / err</summary>
-          <pre><code>// ▼ reference/src/shared/result.ts(1行目〜)
-/**
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/shared/result.ts(1行目〜)</span>
+<span class="tk-c">/**
  * 成功(Ok)か失敗(Err)かを「値」として表す型。
  * 例外と違い、失敗しうることが関数のシグネチャに現れる。
- */
-export type Result&lt;T, E&gt; =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt; =
+  { <span class="tk-k">readonly</span> ok: <span class="tk-k">true</span>; <span class="tk-k">readonly</span> value: <span class="tk-t">T</span> } | { <span class="tk-k">readonly</span> ok: <span class="tk-k">false</span>; <span class="tk-k">readonly</span> error: <span class="tk-t">E</span> };
 
-// ▼ reference/src/shared/result.ts(9行目〜)
-export function ok&lt;T&gt;(value: T): Result&lt;T, never&gt; {
-  return { ok: true, value };
+<span class="tk-c">// ▼ reference/src/shared/result.ts(9行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">ok</span>&lt;<span class="tk-t">T</span>&gt;(value: <span class="tk-t">T</span>): <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-k">never</span>&gt; {
+  <span class="tk-k">return</span> { ok: <span class="tk-k">true</span>, value };
 }
 
-// ▼ reference/src/shared/result.ts(13行目〜)
-export function err&lt;E&gt;(error: E): Result&lt;never, E&gt; {
-  return { ok: false, error };
+<span class="tk-c">// ▼ reference/src/shared/result.ts(13行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">err</span>&lt;<span class="tk-t">E</span>&gt;(error: <span class="tk-t">E</span>): <span class="tk-t">Result</span>&lt;<span class="tk-k">never</span>, <span class="tk-t">E</span>&gt; {
+  <span class="tk-k">return</span> { ok: <span class="tk-k">false</span>, error };
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -137,29 +202,98 @@ export function err&lt;E&gt;(error: E): Result&lt;never, E&gt; {
           は失敗側だけ <code>E → F</code>、<code>flatMap</code>
           は「次の処理も失敗しうる」ので失敗の型が <code>E | F</code> になります。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="30 5 689 188"
+            style="max-width: 689px"
+            role="img"
+            aria-label="成功の線(上)と失敗の線(下)。`map` は成功の線だけを変換する。`flatMap` は、`fn` が失敗を返すと失敗の線に移る"
+          >
+            <defs>
+              <marker
+                id="ah5"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e bad" x1="575" y1="66" x2="575" y2="132" marker-end="url(#ah5)" />
+            <line class="e" x1="438" y1="155" x2="496" y2="155" marker-end="url(#ah5)" />
+            <line class="e" x1="194" y1="155" x2="252" y2="155" marker-end="url(#ah5)" />
+            <line class="e" x1="424" y1="43" x2="486" y2="43" marker-end="url(#ah5)" />
+            <line class="e" x1="194" y1="43" x2="266" y2="43" marker-end="url(#ah5)" />
+            <rect class="node ok" x="40" y="24" width="150" height="38" rx="8" />
+            <text x="115" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ok(1)
+            </text>
+            <rect class="node ok" x="270" y="15" width="150" height="56" rx="8" />
+            <text x="345" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              map(x =&gt; x * 2)
+            </text>
+            <text x="345" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              → ok(2)
+            </text>
+            <rect class="node ok" x="490" y="24" width="169" height="38" rx="8" />
+            <text x="575" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              flatMap(検証する fn)
+            </text>
+            <rect class="node bad" x="40" y="136" width="150" height="38" rx="8" />
+            <text x="115" y="155" class="" text-anchor="middle" dominant-baseline="central">
+              err('x')
+            </text>
+            <rect class="node bad" x="256" y="127" width="179" height="56" rx="8" />
+            <text x="345" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              map の fn は呼ばれない
+            </text>
+            <text x="345" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              → err('x') のまま
+            </text>
+            <rect class="node bad" x="500" y="136" width="150" height="38" rx="8" />
+            <text x="575" y="155" class="" text-anchor="middle" dominant-baseline="central">
+              err(…)
+            </text>
+            <text x="467" y="144" class="el" text-anchor="middle" dominant-baseline="central">
+              そのまま
+            </text>
+            <text x="583" y="99" class="el" text-anchor="start" dominant-baseline="central">
+              fn が err を返した
+            </text>
+          </svg>
+          <figcaption>
+            成功の線(上)と失敗の線(下)。<code>map</code> は成功の線だけを変換する。<code
+              >flatMap</code
+            >
+            は、<code>fn</code> が失敗を返すと失敗の線に移る
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): map / mapErr / flatMap / unwrapOr</summary>
-          <pre><code>// ▼ reference/src/shared/result.ts(17行目〜)
-export function map&lt;T, U, E&gt;(result: Result&lt;T, E&gt;, fn: (value: T) =&gt; U): Result&lt;U, E&gt; {
-  return result.ok ? ok(fn(result.value)) : result;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/shared/result.ts(17行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">map</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">U</span>, <span class="tk-t">E</span>&gt;(result: <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;, fn: (value: <span class="tk-t">T</span>) =&gt; <span class="tk-t">U</span>): <span class="tk-t">Result</span>&lt;<span class="tk-t">U</span>, <span class="tk-t">E</span>&gt; {
+  <span class="tk-k">return</span> result.ok ? <span class="tk-f">ok</span>(<span class="tk-f">fn</span>(result.value)) : result;
 }
 
-// ▼ reference/src/shared/result.ts(21行目〜)
-export function mapErr&lt;T, E, F&gt;(result: Result&lt;T, E&gt;, fn: (error: E) =&gt; F): Result&lt;T, F&gt; {
-  return result.ok ? result : err(fn(result.error));
+<span class="tk-c">// ▼ reference/src/shared/result.ts(21行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">mapErr</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>, <span class="tk-t">F</span>&gt;(result: <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;, fn: (error: <span class="tk-t">E</span>) =&gt; <span class="tk-t">F</span>): <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">F</span>&gt; {
+  <span class="tk-k">return</span> result.ok ? result : <span class="tk-f">err</span>(<span class="tk-f">fn</span>(result.error));
 }
 
-// ▼ reference/src/shared/result.ts(25行目〜)
-export function flatMap&lt;T, U, E, F&gt;(
-  result: Result&lt;T, E&gt;,
-  fn: (value: T) =&gt; Result&lt;U, F&gt;,
-): Result&lt;U, E | F&gt; {
-  return result.ok ? fn(result.value) : result;
+<span class="tk-c">// ▼ reference/src/shared/result.ts(25行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">flatMap</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">U</span>, <span class="tk-t">E</span>, <span class="tk-t">F</span>&gt;(
+  result: <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;,
+  fn: (value: <span class="tk-t">T</span>) =&gt; <span class="tk-t">Result</span>&lt;<span class="tk-t">U</span>, <span class="tk-t">F</span>&gt;,
+): <span class="tk-t">Result</span>&lt;<span class="tk-t">U</span>, <span class="tk-t">E</span> | <span class="tk-t">F</span>&gt; {
+  <span class="tk-k">return</span> result.ok ? <span class="tk-f">fn</span>(result.value) : result;
 }
 
-// ▼ reference/src/shared/result.ts(32行目〜)
-export function unwrapOr&lt;T, E&gt;(result: Result&lt;T, E&gt;, fallback: T): T {
-  return result.ok ? result.value : fallback;
+<span class="tk-c">// ▼ reference/src/shared/result.ts(32行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">unwrapOr</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;(result: <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;, fallback: <span class="tk-t">T</span>): <span class="tk-t">T</span> {
+  <span class="tk-k">return</span> result.ok ? result.value : fallback;
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -184,26 +318,81 @@ export function unwrapOr&lt;T, E&gt;(result: Result&lt;T, E&gt;, fallback: T): T
           <code>collect</code> は「最初の失敗で打ち切る」ので、途中で <code>return</code> できる
           <code>for</code> が向いています。<code>fromPromise</code> は例外を値に変える境界です。
         </p>
+        <figure class="dg">
+          <svg
+            viewBox="10 14 580 170"
+            style="max-width: 580px"
+            role="img"
+            aria-label="先頭から見て、最初の失敗で止まる。全部成功なら `ok([値, …])`"
+          >
+            <defs>
+              <marker
+                id="ah6"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="375" y1="66" x2="375" y2="132" marker-end="url(#ah6)" />
+            <line class="e dash" x1="434" y1="43" x2="466" y2="43" marker-end="url(#ah6)" />
+            <line class="e" x1="284" y1="43" x2="316" y2="43" marker-end="url(#ah6)" />
+            <line class="e" x1="134" y1="43" x2="166" y2="43" marker-end="url(#ah6)" />
+            <rect class="node ok" x="20" y="24" width="110" height="38" rx="8" />
+            <text x="75" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ok(1)
+            </text>
+            <rect class="node ok" x="170" y="24" width="110" height="38" rx="8" />
+            <text x="225" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ok(2)
+            </text>
+            <rect class="node bad" x="320" y="24" width="110" height="38" rx="8" />
+            <text x="375" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              err('x')
+            </text>
+            <rect class="node bad" x="470" y="24" width="110" height="38" rx="8" />
+            <text x="525" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              err('y')
+            </text>
+            <rect class="node bad" x="276" y="136" width="198" height="38" rx="8" />
+            <text x="375" y="155" class="" text-anchor="middle" dominant-baseline="central">
+              collect の結果: err('x')
+            </text>
+            <text x="450" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              見ない
+            </text>
+            <text x="383" y="99" class="el" text-anchor="start" dominant-baseline="central">
+              最初の失敗
+            </text>
+          </svg>
+          <figcaption>
+            先頭から見て、最初の失敗で止まる。全部成功なら <code>ok([値, …])</code>
+          </figcaption>
+        </figure>
         <details>
           <summary>コードを見る(答え): collect / fromPromise</summary>
-          <pre><code>// ▼ reference/src/shared/result.ts(36行目〜)
-/** 最初に見つかったErrを返す。全部Okなら値の配列を返す。 */
-export function collect&lt;T, E&gt;(results: readonly Result&lt;T, E&gt;[]): Result&lt;T[], E&gt; {
-  const values: T[] = [];
-  for (const r of results) {
-    if (!r.ok) return r;
-    values.push(r.value);
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/shared/result.ts(36行目〜)</span>
+<span class="tk-c">/** 最初に見つかったErrを返す。全部Okなら値の配列を返す。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">collect</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;(results: <span class="tk-k">readonly</span> <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">E</span>&gt;[]): <span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>[], <span class="tk-t">E</span>&gt; {
+  <span class="tk-k">const</span> values: <span class="tk-t">T</span>[] = [];
+  <span class="tk-k">for</span> (<span class="tk-k">const</span> r <span class="tk-k">of</span> results) {
+    <span class="tk-k">if</span> (!r.ok) <span class="tk-k">return</span> r;
+    values.<span class="tk-f">push</span>(r.value);
   }
-  return ok(values);
+  <span class="tk-k">return</span> <span class="tk-f">ok</span>(values);
 }
 
-// ▼ reference/src/shared/result.ts(46行目〜)
-/** 例外を投げうる非同期処理を Result に変換する。 */
-export async function fromPromise&lt;T&gt;(promise: Promise&lt;T&gt;): Promise&lt;Result&lt;T, unknown&gt;&gt; {
-  try {
-    return ok(await promise);
-  } catch (error) {
-    return err(error);
+<span class="tk-c">// ▼ reference/src/shared/result.ts(46行目〜)</span>
+<span class="tk-c">/** 例外を投げうる非同期処理を Result に変換する。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">fromPromise</span>&lt;<span class="tk-t">T</span>&gt;(promise: <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt;): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Result</span>&lt;<span class="tk-t">T</span>, <span class="tk-k">unknown</span>&gt;&gt; {
+  <span class="tk-k">try</span> {
+    <span class="tk-k">return</span> <span class="tk-f">ok</span>(<span class="tk-k">await</span> promise);
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">return</span> <span class="tk-f">err</span>(error);
   }
 }</code></pre>
         </details>
@@ -231,25 +420,25 @@ export async function fromPromise&lt;T&gt;(promise: Promise&lt;T&gt;): Promise&l
         <p>一覧の「中身の型」だけが場面ごとに違うので、そこを型引数にします。</p>
         <details>
           <summary>コードを見る(答え): shared/page.ts</summary>
-          <pre><code>// ▼ reference/src/shared/page.ts(1行目〜)
-/** ページネーション付き一覧の汎用型。 */
-export interface Page&lt;T&gt; {
-  readonly items: readonly T[];
-  readonly total: number;
-  readonly limit: number;
-  readonly offset: number;
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/shared/page.ts(1行目〜)</span>
+<span class="tk-c">/** ページネーション付き一覧の汎用型。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">interface</span> <span class="tk-t">Page</span>&lt;<span class="tk-t">T</span>&gt; {
+  <span class="tk-k">readonly</span> items: <span class="tk-k">readonly</span> <span class="tk-t">T</span>[];
+  <span class="tk-k">readonly</span> total: <span class="tk-k">number</span>;
+  <span class="tk-k">readonly</span> limit: <span class="tk-k">number</span>;
+  <span class="tk-k">readonly</span> offset: <span class="tk-k">number</span>;
 }
 
-// ▼ reference/src/shared/page.ts(10行目〜)
-/** 要素の型だけを変換し、ページ情報(total/limit/offset)は保つ。 */
-export function mapPage&lt;T, U&gt;(page: Page&lt;T&gt;, fn: (item: T) =&gt; U): Page&lt;U&gt; {
-  return { ...page, items: page.items.map(fn) };
+<span class="tk-c">// ▼ reference/src/shared/page.ts(10行目〜)</span>
+<span class="tk-c">/** 要素の型だけを変換し、ページ情報(total/limit/offset)は保つ。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">mapPage</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">U</span>&gt;(page: <span class="tk-t">Page</span>&lt;<span class="tk-t">T</span>&gt;, fn: (item: <span class="tk-t">T</span>) =&gt; <span class="tk-t">U</span>): <span class="tk-t">Page</span>&lt;<span class="tk-t">U</span>&gt; {
+  <span class="tk-k">return</span> { ...page, items: page.items.<span class="tk-f">map</span>(fn) };
 }
 
-// ▼ reference/src/shared/page.ts(15行目〜)
-/** 配列の一部を切り出して Page にする(インメモリ実装で使う)。 */
-export function sliceToPage&lt;T&gt;(all: readonly T[], limit: number, offset: number): Page&lt;T&gt; {
-  return { items: all.slice(offset, offset + limit), total: all.length, limit, offset };
+<span class="tk-c">// ▼ reference/src/shared/page.ts(15行目〜)</span>
+<span class="tk-c">/** 配列の一部を切り出して Page にする(インメモリ実装で使う)。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">sliceToPage</span>&lt;<span class="tk-t">T</span>&gt;(all: <span class="tk-k">readonly</span> <span class="tk-t">T</span>[], limit: <span class="tk-k">number</span>, offset: <span class="tk-k">number</span>): <span class="tk-t">Page</span>&lt;<span class="tk-t">T</span>&gt; {
+  <span class="tk-k">return</span> { items: all.<span class="tk-f">slice</span>(offset, offset + limit), total: all.length, limit, offset };
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -294,7 +483,7 @@ export function sliceToPage&lt;T&gt;(all: readonly T[], limit: number, offset: n
       </section>
       <section>
         <h2>確かめる</h2>
-        <pre><code>npm run exercise -- 02</code></pre>
+        <pre><code class="language-bash">npm run exercise -- 02</code></pre>
       </section>
       <section>
         <h2>自分の言葉で説明してみる</h2>
