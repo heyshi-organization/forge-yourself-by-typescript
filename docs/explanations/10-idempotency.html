@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題10の解説: 冪等性と障害からの復旧</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="09-database.html">← 課題09</a><a href="index.html">解説の一覧</a
+        ><a href="11-security.html">課題11 →</a>
+      </nav>
+      <h1>課題10の解説: 冪等性と障害からの復旧</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/10-idempotency.md</code></p>
+      <p>
+        「保存 → PROCESSING → GitHub →
+        結果の保存」の<strong>どこで止まっても、後で正しい結果にたどり着ける</strong>ようにします。コードを書く前に、止まる場所ごとの対応を表にします。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/services/provisioning-service.ts"
+                    ><code>reference/src/services/provisioning-service.ts</code></a
+                  >
+                </td>
+                <td><code>submit</code> / <code>recover</code> / <code>recoverStale</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/request-hash.ts"
+                    ><code>reference/src/domain/request-hash.ts</code></a
+                  >
+                </td>
+                <td>要求内容のハッシュ <code>hashSpec</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/request-repository.ts"
+                    ><code>reference/src/db/request-repository.ts</code></a
+                  >
+                </td>
+                <td><code>createOrGet</code> / <code>findStale</code> の契約</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/resilient-provisioner.ts"
+                    ><code>reference/src/provisioning/resilient-provisioner.ts</code></a
+                  >
+                </td>
+                <td><code>reconcile</code>(課題08)</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/main.ts"
+                    ><code>reference/src/main.ts</code></a
+                  >
+                </td>
+                <td>起動時に <code>recoverStale</code> を呼ぶ</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/test-support/faulty-repository.ts"
+                    ><code>test-support/faulty-repository.ts</code></a
+                  >
+                </td>
+                <td>保存の失敗を再現する</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題03の <code>mapWithConcurrency</code>、課題06の
+            <code>process</code> と <code>finalize</code>、課題08の
+            <code>reconcile</code>、課題09の保存
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>: これでアプリ全体が動く。課題05の
+            <code>POST</code> が <code>submit</code> を呼ぶ
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>submit</code> の分岐を日本語で書き出す</li>
+          <li><code>resolveReplay</code> と <code>isStale</code></li>
+          <li><code>recover</code></li>
+          <li><code>recoverStale</code></li>
+        </ol>
+      </section>
+      <section>
+        <h2>先に表を作る</h2>
+        <figure class="dg">
+          <svg
+            viewBox="22 5 830 205"
+            style="max-width: 830px"
+            role="img"
+            aria-label="どこで止まっても、残った状態から次にすることが決まる。`PROCESSING` は「GitHub を呼んだかもしれない」ので、作り直さずに確かめる"
+          >
+            <defs>
+              <marker
+                id="ah25"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e dash" x1="557" y1="66" x2="618" y2="140" marker-end="url(#ah25)" />
+            <line class="e dash" x1="134" y1="75" x2="188" y2="140" marker-end="url(#ah25)" />
+            <line class="e" x1="616" y1="43" x2="659" y2="43" marker-end="url(#ah25)" />
+            <line class="e" x1="402" y1="43" x2="458" y2="43" marker-end="url(#ah25)" />
+            <line class="e" x1="186" y1="43" x2="244" y2="43" marker-end="url(#ah25)" />
+            <rect class="node" x="32" y="15" width="150" height="56" rx="8" />
+            <text x="108" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              ① 要求を保存
+            </text>
+            <text x="108" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              PENDING
+            </text>
+            <rect class="node" x="248" y="15" width="150" height="56" rx="8" />
+            <text x="322" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              ② 実行権を取る
+            </text>
+            <text x="322" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              PROCESSING
+            </text>
+            <rect class="node" x="462" y="24" width="150" height="38" rx="8" />
+            <text x="538" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ③ GitHub に依頼
+            </text>
+            <rect class="node ok" x="663" y="15" width="180" height="56" rx="8" />
+            <text x="752" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              ④ 結果を保存
+            </text>
+            <text x="752" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              SUCCEEDED / FAILED
+            </text>
+            <rect class="node ok" x="140" y="144" width="150" height="56" rx="8" />
+            <text x="215" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              PENDING のまま
+            </text>
+            <text x="215" y="181" class="" text-anchor="middle" dominant-baseline="central">
+              → process する
+            </text>
+            <rect class="node key" x="554" y="144" width="181" height="56" rx="8" />
+            <text x="645" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              PROCESSING のまま
+            </text>
+            <text x="645" y="181" class="" text-anchor="middle" dominant-baseline="central">
+              → reconcile で確かめる
+            </text>
+            <text x="169" y="108" class="el" text-anchor="start" dominant-baseline="central">
+              ①〜②の間で停止
+            </text>
+            <text x="596" y="103" class="el" text-anchor="start" dominant-baseline="central">
+              ②〜④の間で停止
+            </text>
+          </svg>
+          <figcaption>
+            どこで止まっても、残った状態から次にすることが決まる。<code>PROCESSING</code> は「GitHub
+            を呼んだかもしれない」ので、作り直さずに確かめる
+          </figcaption>
+        </figure>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>止まった場所</th>
+                <th>残る状態</th>
+                <th>復旧</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>保存の前</td>
+                <td>何もない</td>
+                <td>クライアントの再送が新規として処理される</td>
+              </tr>
+              <tr>
+                <td>保存の直後</td>
+                <td><code>PENDING</code></td>
+                <td>GitHub は未実行。そのまま <code>process</code></td>
+              </tr>
+              <tr>
+                <td>GitHub の呼び出し中・後</td>
+                <td><code>PROCESSING</code></td>
+                <td>作られたか分からない。<code>reconcile</code> で確認</td>
+              </tr>
+              <tr>
+                <td>結果の保存に失敗</td>
+                <td><code>PROCESSING</code></td>
+                <td>同上。作り直さない</td>
+              </tr>
+              <tr>
+                <td>保存の後</td>
+                <td><code>SUCCEEDED</code> / <code>FAILED</code></td>
+                <td>再送には保存済みの結果を返す</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>submit</h2>
+        <h3>考え方</h3>
+        <p>
+          「受け付ける」処理は、保存の結果で3つに分かれます。<strong>新規</strong>・<strong>同じキーで違う内容</strong>・<strong>再送</strong>。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="10 5 600 398"
+            style="max-width: 600px"
+            role="img"
+            aria-label="`submit` と、その中の `resolveReplay` の分岐"
+          >
+            <defs>
+              <marker
+                id="ah26"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="125" y1="329" x2="125" y2="351" marker-end="url(#ah26)" />
+            <line class="e" x1="234" y1="306" x2="359" y2="306" marker-end="url(#ah26)" />
+            <line class="e" x1="125" y1="261" x2="125" y2="283" marker-end="url(#ah26)" />
+            <line class="e" x1="204" y1="238" x2="390" y2="238" marker-end="url(#ah26)" />
+            <line class="e" x1="125" y1="193" x2="125" y2="215" marker-end="url(#ah26)" />
+            <line class="e" x1="213" y1="170" x2="346" y2="170" marker-end="url(#ah26)" />
+            <line class="e" x1="125" y1="125" x2="125" y2="147" marker-end="url(#ah26)" />
+            <line class="e" x1="204" y1="102" x2="396" y2="102" marker-end="url(#ah26)" />
+            <line class="e" x1="125" y1="57" x2="125" y2="79" marker-end="url(#ah26)" />
+            <rect class="node" x="50" y="15" width="150" height="38" rx="8" />
+            <text x="125" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              createOrGet
+            </text>
+            <rect class="node" x="50" y="83" width="150" height="38" rx="8" />
+            <text x="125" y="102" class="" text-anchor="middle" dominant-baseline="central">
+              新規?
+            </text>
+            <rect class="node ok" x="400" y="83" width="150" height="38" rx="8" />
+            <text x="475" y="102" class="" text-anchor="middle" dominant-baseline="central">
+              process する
+            </text>
+            <rect class="node" x="41" y="151" width="168" height="38" rx="8" />
+            <text x="125" y="170" class="" text-anchor="middle" dominant-baseline="central">
+              内容のハッシュが同じ?
+            </text>
+            <rect class="node bad" x="350" y="151" width="250" height="38" rx="8" />
+            <text x="475" y="170" class="" text-anchor="middle" dominant-baseline="central">
+              422 IDEMPOTENCY_KEY_REUSED
+            </text>
+            <rect class="node" x="50" y="219" width="150" height="38" rx="8" />
+            <text x="125" y="238" class="" text-anchor="middle" dominant-baseline="central">
+              終わっている?
+            </text>
+            <rect class="node ok" x="394" y="219" width="161" height="38" rx="8" />
+            <text x="475" y="238" class="" text-anchor="middle" dominant-baseline="central">
+              保存済みの結果を返す
+            </text>
+            <rect class="node" x="20" y="287" width="210" height="38" rx="8" />
+            <text x="125" y="306" class="" text-anchor="middle" dominant-baseline="central">
+              リース内?(最終更新が新しい)
+            </text>
+            <rect class="node bad" x="363" y="287" width="224" height="38" rx="8" />
+            <text x="475" y="306" class="" text-anchor="middle" dominant-baseline="central">
+              409 REQUEST_IN_PROGRESS
+            </text>
+            <rect class="node key" x="50" y="355" width="150" height="38" rx="8" />
+            <text x="125" y="374" class="" text-anchor="middle" dominant-baseline="central">
+              recover
+            </text>
+            <text x="300" y="91" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="133" y="136" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="280" y="159" class="el" text-anchor="middle" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="133" y="204" class="el" text-anchor="start" dominant-baseline="central">
+              はい
+            </text>
+            <text x="297" y="227" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="133" y="272" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="296" y="295" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="133" y="340" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+          </svg>
+          <figcaption>
+            <code>submit</code> と、その中の <code>resolveReplay</code> の分岐
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): submit</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(173行目〜)</span>
+<span class="tk-c">/**
+ * リポジトリ作成要求を受け付ける(冪等)。
+ *  - 初めてのキー: 保存して処理する
+ *  - 同じキー・同じ内容: 前回の結果を返す(再実行しない)
+ *  - 同じキー・違う内容: 422
+ *  - 同じキーで処理中: 409
+ */</span>
+<span class="tk-k">async</span> <span class="tk-f">submit</span>(input: <span class="tk-t">SubmitInput</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">SubmitOutput</span>&gt; {
+  <span class="tk-k">const</span> { requests, clock, ids } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> requestHash = <span class="tk-f">hashSpec</span>(input.spec);
+
+  <span class="tk-k">let</span> stored: { request: <span class="tk-t">RepositoryRequest</span>; created: <span class="tk-k">boolean</span> };
+  <span class="tk-k">try</span> {
+    stored = <span class="tk-k">await</span> requests.<span class="tk-f">createOrGet</span>({
+      id: ids.<span class="tk-f">next</span>(),
+      idempotencyKey: input.idempotencyKey,
+      requestHash,
+      spec: input.spec,
+      now: <span class="tk-f">nowIso</span>(clock),
+    });
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">InFlightConflictError</span>)
+      <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'REPOSITORY_REQUEST_IN_PROGRESS'</span>);
+    <span class="tk-k">throw</span> error;
+  }
+
+  <span class="tk-k">if</span> (stored.created) {
+    <span class="tk-k">return</span> { request: <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">process</span>(stored.request), replayed: <span class="tk-k">false</span> };
+  }
+  <span class="tk-k">if</span> (stored.request.requestHash !== requestHash) {
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'IDEMPOTENCY_KEY_REUSED'</span>, { requestId: stored.request.id });
+  }
+  <span class="tk-k">return</span> { request: <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">resolveReplay</span>(stored.request), replayed: <span class="tk-k">true</span> };
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            重複の確認は <code>createOrGet</code> に任せる。自分で
+            <code>findBy...</code> してから保存しない
+          </li>
+          <li>内容の比較はハッシュで行う(<code>hashSpec</code> は topics の順序を無視する)</li>
+          <li>
+            DB 層のエラー(<code>InFlightConflictError</code>)を、利用者向けの
+            <code>AppError</code> に変換する
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>再送の扱いとリース</h2>
+        <h3>考え方</h3>
+        <p>
+          終わっていれば結果を返す。処理中なら、最終更新が新しければ「まだ誰かが処理中」、古ければ「中断された」とみなします。
+        </p>
+        <details>
+          <summary>コードを見る(答え): resolveReplay / isStale</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(208行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-k">async</span> <span class="tk-f">resolveReplay</span>(request: <span class="tk-t">RepositoryRequest</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">if</span> (request.status === <span class="tk-s">'SUCCEEDED'</span> || request.status === <span class="tk-s">'FAILED'</span>) <span class="tk-k">return</span> request;
+
+  <span class="tk-k">if</span> (!<span class="tk-k">this</span>.<span class="tk-f">isStale</span>(request)) {
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'REQUEST_IN_PROGRESS'</span>, { requestId: request.id, retryAfterSeconds: <span class="tk-n">5</span> });
+  }
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">recover</span>(request);
+}
+
+<span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(217行目〜)</span>
+<span class="tk-k">private</span> <span class="tk-f">isStale</span>(request: <span class="tk-t">RepositoryRequest</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">return</span> <span class="tk-t">Date</span>.<span class="tk-f">parse</span>(request.updatedAt) &lt; <span class="tk-k">this</span>.deps.clock.<span class="tk-f">now</span>().<span class="tk-f">getTime</span>() - <span class="tk-k">this</span>.deps.leaseMs;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>終端状態の判定を最初に書くと、残りは処理中だけを考えればよい</li>
+          <li><code>FAILED</code> も再実行しない。同じキーには同じ結果を返す</li>
+        </ul>
+      </section>
+      <section>
+        <h2>recover と recoverStale</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>recover</code> は状態で分岐し、<code>PROCESSING</code> は
+          <code>reconcile</code> の結果を課題06の
+          <code>finalize</code>
+          に渡します。まとめて復旧するときは、1件の失敗で全体を止めないようにします。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="28 14 635 179"
+            style="max-width: 635px"
+            role="img"
+            aria-label="状態で分岐する。`finalize` で `transition` が `null` のときは、先に確定した結果を読み直すので、2か所が同時に復旧しても結果は1つになる"
+          >
+            <defs>
+              <marker
+                id="ah27"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="384" y1="66" x2="498" y2="123" marker-end="url(#ah27)" />
+            <line class="e" x1="338" y1="66" x2="338" y2="123" marker-end="url(#ah27)" />
+            <line class="e" x1="291" y1="66" x2="177" y2="123" marker-end="url(#ah27)" />
+            <rect class="node key" x="262" y="24" width="150" height="38" rx="8" />
+            <text x="338" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              recover(request)
+            </text>
+            <rect class="node" x="38" y="127" width="150" height="56" rx="8" />
+            <text x="112" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              PENDING
+            </text>
+            <text x="112" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              → process
+            </text>
+            <rect class="node" x="244" y="127" width="187" height="56" rx="8" />
+            <text x="338" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              PROCESSING
+            </text>
+            <text x="338" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              → reconcile → finalize
+            </text>
+            <rect class="node ok" x="473" y="127" width="180" height="56" rx="8" />
+            <text x="562" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              SUCCEEDED / FAILED
+            </text>
+            <text x="562" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              → そのまま返す
+            </text>
+          </svg>
+          <figcaption>
+            状態で分岐する。<code>finalize</code> で <code>transition</code> が
+            <code>null</code>
+            のときは、先に確定した結果を読み直すので、2か所が同時に復旧しても結果は1つになる
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): recover</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(221行目〜)</span>
+<span class="tk-c">/**
+ * 中断された要求を後始末する。
+ *  - PENDING: まだGitHubを呼んでいない。通常どおり処理する。
+ *  - PROCESSING: GitHubを呼んだかもしれない。reconcile で「実際に作られたか」を確認する。
+ */</span>
+<span class="tk-k">async</span> <span class="tk-f">recover</span>(request: <span class="tk-t">RepositoryRequest</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">if</span> (request.status === <span class="tk-s">'PENDING'</span>) <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">process</span>(request);
+  <span class="tk-k">if</span> (request.status !== <span class="tk-s">'PROCESSING'</span>) <span class="tk-k">return</span> request;
+
+  <span class="tk-k">const</span> log = <span class="tk-k">this</span>.deps.logger.<span class="tk-f">child</span>({ requestId: request.id });
+  log.<span class="tk-f">warn</span>(<span class="tk-s">'中断された要求を復旧します'</span>);
+  <span class="tk-k">let</span> outcome: <span class="tk-t">ProvisionResult</span>;
+  <span class="tk-k">try</span> {
+    outcome = <span class="tk-k">await</span> <span class="tk-k">this</span>.deps.provisioner.<span class="tk-f">reconcile</span>(request.spec, {
+      requestId: request.id,
+      startedAt: request.startedAt,
+      logger: log,
+    });
+  } <span class="tk-k">catch</span> (error) {
+    outcome = <span class="tk-f">err</span>({ code: <span class="tk-s">'INTERNAL_ERROR'</span>, cause: error });
+  }
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">finalize</span>(request, outcome);
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): recoverStale</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(245行目〜)</span>
+<span class="tk-c">/** 起動時などに、中断されたまま残っている要求をまとめて復旧する。 */</span>
+<span class="tk-k">async</span> <span class="tk-f">recoverStale</span>(concurrency = <span class="tk-n">3</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RecoveryReport</span>&gt; {
+  <span class="tk-k">const</span> { requests, clock, leaseMs, logger } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> cutoff = <span class="tk-k">new</span> <span class="tk-t">Date</span>(clock.<span class="tk-f">now</span>().<span class="tk-f">getTime</span>() - leaseMs).<span class="tk-f">toISOString</span>();
+  <span class="tk-k">const</span> stale = <span class="tk-k">await</span> requests.<span class="tk-f">findStale</span>([<span class="tk-s">'PENDING'</span>, <span class="tk-s">'PROCESSING'</span>], cutoff);
+
+  <span class="tk-k">const</span> outcomes = <span class="tk-k">await</span> <span class="tk-f">mapWithConcurrency</span>(stale, concurrency, <span class="tk-k">async</span> (r) =&gt; {
+    <span class="tk-k">try</span> {
+      <span class="tk-k">const</span> recovered = <span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">recover</span>(r);
+      <span class="tk-k">return</span> { id: r.id, status: recovered.status };
+    } <span class="tk-k">catch</span> (error) {
+      logger.<span class="tk-f">error</span>({ requestId: r.id, err: error }, <span class="tk-s">'復旧に失敗'</span>);
+      <span class="tk-k">return</span> { id: r.id, status: <span class="tk-s">'ERROR'</span> };
+    }
+  });
+  <span class="tk-k">return</span> { checked: stale.length, outcomes };
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>finalize</code> の中で <code>transition</code> が
+            <code>null</code> なら最新を読み直す。2か所が同時に復旧しても結果は1つになる
+          </li>
+          <li>
+            <code>mapWithConcurrency</code> は1件の失敗で全体が失敗するので、各要素の中で
+            <code>try/catch</code> する
+          </li>
+          <li>
+            結果の保存に失敗したら例外をそのまま投げる。状態は
+            <code>PROCESSING</code> のまま残り、後で復旧できる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>再送のたびに GitHub を呼ぶ</td>
+                <td>二重作成の原因になる</td>
+              </tr>
+              <tr>
+                <td>保存に失敗したら <code>FAILED</code> にする</td>
+                <td>実際は作成済みなのに失敗と記録される</td>
+              </tr>
+              <tr>
+                <td><code>PROCESSING</code> を見つけたら <code>process</code> し直す</td>
+                <td>GitHub を呼んだかもしれないことを無視している</td>
+              </tr>
+              <tr>
+                <td>リースを確認せず復旧する</td>
+                <td>処理中の要求に割り込む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run exercise -- 10</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>外部APIを含む処理が exactly-once にできないのはなぜ?</li>
+          <li>リースが短すぎると何が起きる?長すぎると?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="09-database.html">← 課題09</a><a href="index.html">解説の一覧</a
+        ><a href="11-security.html">課題11 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

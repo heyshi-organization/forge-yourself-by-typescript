@@ -52,7 +52,7 @@
 ```bash
 git switch -c feature/ex03-retry
 # starter/src を実装 → npm run exercise -- 03
-npm run verify         # CIと同じ検査(starter の未実装による失敗を除く)
+npm run verify         # CIと同じ検査
 git add -A && git commit -m "feat: 課題03の実装"
 git push -u origin feature/ex03-retry
 gh pr create --fill    # PR を作る → Actions の結果が PR に表示される

@@ -14,5 +14,5 @@ reference/
 
 - `src/` には `// @starter-begin exNN` ... `// @starter-else` ... `// @starter-end` というマーカーがあります。**学習者の雛形(`starter/src`)を自動生成するための印**です。
   `// @starter-else` と `// @starter-end` の間の `//|` で始まる行は、starter に出力される内容で、実装の一部ではありません(読み飛ばしてよい)
-- 完成形を変更したら: `npm run starter:generate` → `npm run verify`(メンテナ向け。[ADR-0004](../docs/adr/0004-repository-layout.md))
+- 完成形を変更したら: `npm run starter:generate` → `npm run verify`。starter の同期検査(`npm run starter:check`)は `verify` に含まれず、PR では `Starter Sync` が実行する(メンテナ向け。[ADR-0004](../docs/adr/0004-repository-layout.md))
 - 完成形を動かす: `npm run dev`([docs/development-environment.md](../docs/development-environment.md))

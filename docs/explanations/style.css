@@ -1,0 +1,253 @@
+:root {
+  --bg: #ffffff;
+  --text: #1f2933;
+  --muted: #5b6875;
+  --line: #d8dee4;
+  --code-bg: #f4f6f8;
+  --accent: #0b62b0;
+  --warn-bg: #fff6e0;
+  --warn-line: #d99a00;
+  --box: #f7f9fb;
+  --box-line: #8a97a5;
+  --key-bg: #e8f1fb;
+  --ok-bg: #e9f6ec;
+  --ok-line: #2f8a46;
+  --bad-bg: #fdecec;
+  --bad-line: #c0392b;
+  --tk-c: #6a737d;
+  --tk-k: #a626a4;
+  --tk-s: #2e7d32;
+  --tk-n: #b75501;
+  --tk-t: #0b62b0;
+  --tk-f: #6f42c1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --text: #dde3ea;
+    --muted: #9aa7b4;
+    --line: #333c46;
+    --code-bg: #1d232a;
+    --accent: #6cb6ff;
+    --warn-bg: #2d2610;
+    --warn-line: #a57c12;
+    --box: #1d232a;
+    --box-line: #7d8995;
+    --key-bg: #162a40;
+    --ok-bg: #15301e;
+    --ok-line: #57b36f;
+    --bad-bg: #3a1c1c;
+    --bad-line: #e2645a;
+    --tk-c: #8b949e;
+    --tk-k: #ff7ab2;
+    --tk-s: #a5d6a7;
+    --tk-n: #ffb86c;
+    --tk-t: #79c0ff;
+    --tk-f: #d2a8ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Hiragino Kaku Gothic ProN',
+    'Noto Sans JP',
+    sans-serif;
+  line-height: 1.8;
+}
+
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.4;
+}
+
+h2 {
+  margin-top: 2.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--line);
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin-top: 1.5rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+a {
+  color: var(--accent);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+
+code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--code-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--code-bg);
+  line-height: 1.55;
+}
+
+pre code {
+  padding: 0;
+  overflow-wrap: normal;
+}
+
+details {
+  margin: 0.75rem 0;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.warn {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--warn-line);
+  background: var(--warn-bg);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* コードの色分け */
+.tk-c {
+  color: var(--tk-c);
+  font-style: italic;
+}
+.tk-k {
+  color: var(--tk-k);
+}
+.tk-s {
+  color: var(--tk-s);
+}
+.tk-n {
+  color: var(--tk-n);
+}
+.tk-t {
+  color: var(--tk-t);
+}
+.tk-f {
+  color: var(--tk-f);
+}
+
+/* 図 */
+figure.dg {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+}
+
+figure.dg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figure.dg figcaption {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dg text {
+  fill: var(--text);
+  font-size: 13px;
+}
+
+.dg text.el {
+  fill: var(--muted);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.dg rect.node {
+  fill: var(--box);
+  stroke: var(--box-line);
+  stroke-width: 1.4;
+}
+.dg rect.node.key {
+  fill: var(--key-bg);
+  stroke: var(--accent);
+}
+.dg rect.node.ok {
+  fill: var(--ok-bg);
+  stroke: var(--ok-line);
+}
+.dg rect.node.bad {
+  fill: var(--bad-bg);
+  stroke: var(--bad-line);
+}
+.dg rect.node.dim {
+  stroke-dasharray: 5 4;
+}
+.dg line.e {
+  stroke: var(--box-line);
+  stroke-width: 1.5;
+}
+.dg line.e.dash {
+  stroke-dasharray: 5 4;
+}
+.dg line.e.bad {
+  stroke: var(--bad-line);
+  stroke-dasharray: 5 4;
+}
+.dg line.e.ok {
+  stroke: var(--ok-line);
+}
+.dg line.life {
+  stroke: var(--line);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+.dg .ah {
+  fill: var(--box-line);
+}

@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題03の解説: 非同期処理(タイムアウト・リトライ・並行制御)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="02-generics.html">← 課題02</a><a href="index.html">解説の一覧</a
+        ><a href="04-validation.html">課題04 →</a>
+      </nav>
+      <h1>課題03の解説: 非同期処理(タイムアウト・リトライ・並行制御)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/03-async-await.md</code></p>
+      <p>
+        3つの部品はどれも「<strong>成功・失敗・時間切れの全部の道で、後始末と終了条件があるか</strong>」を考えると書けます。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/timeout.ts"
+                    ><code>reference/src/async/timeout.ts</code></a
+                  >
+                </td>
+                <td><code>withTimeout</code> と <code>TimeoutError</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/retry.ts"
+                    ><code>reference/src/async/retry.ts</code></a
+                  >
+                </td>
+                <td><code>retry</code>・<code>computeBackoffMs</code> と、その設定の型</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/concurrency.ts"
+                    ><code>reference/src/async/concurrency.ts</code></a
+                  >
+                </td>
+                <td><code>mapWithConcurrency</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/sleep.ts"
+                    ><code>reference/src/async/sleep.ts</code></a
+                  >
+                </td>
+                <td><code>retry</code> が待つときに使う</td>
+                <td>用意済み</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題02までの型の書き方</li>
+          <li>
+            <strong>この成果を使う場所</strong>: <code>withTimeout</code> と
+            <code>retry</code> は課題08、<code>mapWithConcurrency</code> は課題10
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>withTimeout</code></li>
+          <li><code>computeBackoffMs</code>(ただの計算)</li>
+          <li><code>retry</code></li>
+          <li><code>mapWithConcurrency</code></li>
+        </ol>
+      </section>
+      <section>
+        <h2>withTimeout</h2>
+        <h3>考え方</h3>
+        <p>
+          「本処理」と「ms 後に失敗する Promise」を競争させます。Promise
+          は外から止められないので、<code>AbortSignal</code>
+          を渡して<strong>中断の合図</strong>も出します。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 800 454"
+            style="max-width: 800px"
+            role="img"
+            aria-label="時間切れのとき。`Promise.race` で先に決まった方を使い、どちらで終わっても `finally` でタイマーを片付ける"
+          >
+            <defs>
+              <marker
+                id="ah7"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="life" x1="100" y1="44" x2="100" y2="446" />
+            <rect class="node key" x="35" y="8" width="130" height="36" rx="8" />
+            <text x="100" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              呼び出し元
+            </text>
+            <line class="life" x1="300" y1="44" x2="300" y2="446" />
+            <rect class="node key" x="235" y="8" width="130" height="36" rx="8" />
+            <text x="300" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              withTimeout
+            </text>
+            <line class="life" x1="500" y1="44" x2="500" y2="446" />
+            <rect class="node key" x="435" y="8" width="130" height="36" rx="8" />
+            <text x="500" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              fn(通信)
+            </text>
+            <line class="life" x1="700" y1="44" x2="700" y2="446" />
+            <rect class="node key" x="635" y="8" width="130" height="36" rx="8" />
+            <text x="700" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              タイマー
+            </text>
+            <line class="e" x1="104" y1="72" x2="294" y2="72" marker-end="url(#ah7)" />
+            <text x="200" y="61" class="el" text-anchor="middle" dominant-baseline="central">
+              withTimeout(fn, 1000)
+            </text>
+            <line class="e" x1="304" y1="118" x2="494" y2="118" marker-end="url(#ah7)" />
+            <text x="400" y="107" class="el" text-anchor="middle" dominant-baseline="central">
+              fn(signal) を開始
+            </text>
+            <line class="e" x1="304" y1="164" x2="694" y2="164" marker-end="url(#ah7)" />
+            <text x="500" y="153" class="el" text-anchor="middle" dominant-baseline="central">
+              setTimeout(1000)
+            </text>
+            <rect class="node note" x="451" y="196" width="99" height="32" rx="6" />
+            <text x="500" y="212" class="" text-anchor="middle" dominant-baseline="central">
+              応答がない…
+            </text>
+            <line class="e" x1="696" y1="264" x2="306" y2="264" marker-end="url(#ah7)" />
+            <text x="500" y="253" class="el" text-anchor="middle" dominant-baseline="central">
+              1000ms 経過
+            </text>
+            <line class="e bad" x1="304" y1="310" x2="494" y2="310" marker-end="url(#ah7)" />
+            <text x="400" y="299" class="el" text-anchor="middle" dominant-baseline="central">
+              abort(TimeoutError)
+            </text>
+            <line class="e bad" x1="296" y1="356" x2="106" y2="356" marker-end="url(#ah7)" />
+            <text x="200" y="345" class="el" text-anchor="middle" dominant-baseline="central">
+              reject(TimeoutError)
+            </text>
+            <rect class="node note key" x="211" y="388" width="179" height="32" rx="6" />
+            <text x="300" y="404" class="" text-anchor="middle" dominant-baseline="central">
+              finally: clearTimeout
+            </text>
+          </svg>
+          <figcaption>
+            時間切れのとき。<code>Promise.race</code> で先に決まった方を使い、どちらで終わっても
+            <code>finally</code> でタイマーを片付ける
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): withTimeout</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/async/timeout.ts(12行目〜)</span>
+<span class="tk-c">/**
+ * fn を実行し、ms を超えたら TimeoutError で reject する。
+ * 超過時は fn に渡した signal を abort するので、fn 側(fetchなど)は中断できる。
+ * 結果が出た後はタイマーを必ず片付ける(プロセスが終了できなくなるため)。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">withTimeout</span>&lt;<span class="tk-t">T</span>&gt;(
+  fn: (signal: <span class="tk-t">AbortSignal</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt;,
+  ms: <span class="tk-k">number</span>,
+  label = <span class="tk-s">'operation'</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt; {
+  <span class="tk-k">const</span> controller = <span class="tk-k">new</span> <span class="tk-t">AbortController</span>();
+  <span class="tk-k">let</span> timer: <span class="tk-t">NodeJS</span>.<span class="tk-t">Timeout</span> | <span class="tk-k">undefined</span>;
+  <span class="tk-k">const</span> timeout = <span class="tk-k">new</span> <span class="tk-t">Promise</span>&lt;<span class="tk-k">never</span>&gt;((_, reject) =&gt; {
+    timer = <span class="tk-f">setTimeout</span>(() =&gt; {
+      <span class="tk-k">const</span> error = <span class="tk-k">new</span> <span class="tk-t">TimeoutError</span>(label, ms);
+      controller.<span class="tk-f">abort</span>(error);
+      <span class="tk-f">reject</span>(error);
+    }, ms);
+  });
+  <span class="tk-k">try</span> {
+    <span class="tk-k">return</span> <span class="tk-k">await</span> <span class="tk-t">Promise</span>.<span class="tk-f">race</span>([<span class="tk-f">fn</span>(controller.signal), timeout]);
+  } <span class="tk-k">finally</span> {
+    <span class="tk-f">clearTimeout</span>(timer);
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>new Promise&lt;never&gt;</code>
+            は「成功することはない(失敗するだけ)」という型。<code>race</code> の結果の型が
+            <code>T</code> のままになる
+          </li>
+          <li>
+            <code>return await</code> が必要。<code>await</code> を外すと、結果が出る前に
+            <code>finally</code> が実行されてタイマーが消える
+          </li>
+          <li><code>finally</code> は成功でも失敗でも実行される。後始末はここに1回だけ書く</li>
+          <li>
+            タイマーの中で <code>abort</code>(通信を止める)と
+            <code>reject</code>(呼び出し元に知らせる)の<strong>両方</strong>を行う
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>computeBackoffMs</h2>
+        <h3>考え方</h3>
+        <p>
+          先に表を作ります。base=100 なら、上限は 100, 200, 400, 800…で
+          <code>maxDelayMs</code> で頭打ち。実際の待ち時間は <code>0〜上限</code> の乱数です。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 676 222"
+            style="max-width: 676px"
+            role="img"
+            aria-label="baseDelayMs=100・maxDelayMs=1000 のときの、失敗回数ごとの上限。実際に待つのは `0〜上限` の乱数(緑の範囲のどこか)。上限は2倍ずつ増え、`maxDelayMs` で止まる"
+          >
+            <defs>
+              <marker
+                id="ah8"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e bad" x1="50" y1="30" x2="576" y2="30" />
+            <rect class="node ok" x="60" y="174" width="64" height="16" rx="4" />
+            <text x="92" y="162" class="el" text-anchor="middle" dominant-baseline="central">
+              100ms
+            </text>
+            <text x="92" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              1回目
+            </text>
+            <rect class="node ok" x="146" y="158" width="64" height="32" rx="4" />
+            <text x="178" y="146" class="el" text-anchor="middle" dominant-baseline="central">
+              200ms
+            </text>
+            <text x="178" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              2回目
+            </text>
+            <rect class="node ok" x="232" y="126" width="64" height="64" rx="4" />
+            <text x="264" y="114" class="el" text-anchor="middle" dominant-baseline="central">
+              400ms
+            </text>
+            <text x="264" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              3回目
+            </text>
+            <rect class="node ok" x="318" y="62" width="64" height="128" rx="4" />
+            <text x="350" y="50" class="el" text-anchor="middle" dominant-baseline="central">
+              800ms
+            </text>
+            <text x="350" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              4回目
+            </text>
+            <rect class="node ok" x="404" y="30" width="64" height="160" rx="4" />
+            <text x="436" y="18" class="el" text-anchor="middle" dominant-baseline="central">
+              1000ms
+            </text>
+            <text x="436" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              5回目
+            </text>
+            <rect class="node ok" x="490" y="30" width="64" height="160" rx="4" />
+            <text x="522" y="18" class="el" text-anchor="middle" dominant-baseline="central">
+              1000ms
+            </text>
+            <text x="522" y="206" class="" text-anchor="middle" dominant-baseline="central">
+              6回目
+            </text>
+            <text x="582" y="30" class="el" text-anchor="start" dominant-baseline="central">
+              maxDelayMs
+            </text>
+            <line class="e" x1="50" y1="190" x2="576" y2="190" />
+            <text x="44" y="190" class="el" text-anchor="end" dominant-baseline="central">0</text>
+          </svg>
+          <figcaption>
+            baseDelayMs=100・maxDelayMs=1000 のときの、失敗回数ごとの上限。実際に待つのは
+            <code>0〜上限</code> の乱数(緑の範囲のどこか)。上限は2倍ずつ増え、<code
+              >maxDelayMs</code
+            >
+            で止まる
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): computeBackoffMs</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/async/retry.ts(35行目〜)</span>
+<span class="tk-c">/**
+ * 指数バックオフ + Full Jitter。
+ * failedAttempt は「失敗した試行の番号(1始まり)」。
+ * 上限 = min(maxDelayMs, baseDelayMs * 2^(failedAttempt-1)) として、0〜上限 の範囲で乱数を掛ける。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">computeBackoffMs</span>(
+  failedAttempt: <span class="tk-k">number</span>,
+  policy: <span class="tk-t">RetryPolicy</span>,
+  random: () =&gt; <span class="tk-k">number</span> = <span class="tk-t">Math</span>.random,
+): <span class="tk-k">number</span> {
+  <span class="tk-k">const</span> ceiling = <span class="tk-t">Math</span>.<span class="tk-f">min</span>(policy.maxDelayMs, policy.baseDelayMs * <span class="tk-n">2</span> ** (failedAttempt - <span class="tk-n">1</span>));
+  <span class="tk-k">return</span> <span class="tk-t">Math</span>.<span class="tk-f">floor</span>(<span class="tk-f">random</span>() * ceiling);
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>失敗回数は1始まりなので指数は <code>failedAttempt - 1</code></li>
+          <li><code>random</code> を引数にすると、テストで値を固定できる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>retry</h2>
+        <h3>考え方</h3>
+        <p>
+          失敗したときの判断を、順番に書き下ろします。① 再試行してよい失敗か ②
+          まだ回数が残っているか ③ 何ms待つか ④ 長すぎないか ⑤
+          知らせて待つ。<strong>早く抜ける条件から並べる</strong>と、<code>if</code>
+          が入れ子になりません。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="15 8 640 428"
+            style="max-width: 640px"
+            role="img"
+            aria-label="失敗したときの判断の順番。抜ける条件を先に並べるので、`if` が入れ子にならない"
+          >
+            <defs>
+              <marker
+                id="ah9"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e dash" x1="135" y1="190" x2="275" y2="60" marker-end="url(#ah9)" />
+            <line class="e dash" x1="275" y1="384" x2="135" y2="254" marker-end="url(#ah9)" />
+            <line class="e" x1="379" y1="333" x2="481" y2="333" marker-end="url(#ah9)" />
+            <line class="e" x1="300" y1="356" x2="300" y2="384" marker-end="url(#ah9)" />
+            <line class="e" x1="300" y1="291" x2="300" y2="310" marker-end="url(#ah9)" />
+            <line class="e" x1="394" y1="185" x2="471" y2="185" marker-end="url(#ah9)" />
+            <line class="e" x1="300" y1="217" x2="300" y2="227" marker-end="url(#ah9)" />
+            <line class="e" x1="383" y1="111" x2="481" y2="111" marker-end="url(#ah9)" />
+            <line class="e" x1="300" y1="143" x2="300" y2="153" marker-end="url(#ah9)" />
+            <line class="e" x1="300" y1="60" x2="300" y2="79" marker-end="url(#ah9)" />
+            <rect class="node" x="223" y="18" width="154" height="38" rx="8" />
+            <text x="300" y="37" class="" text-anchor="middle" dominant-baseline="central">
+              fn(attempt) が失敗
+            </text>
+            <rect class="node" x="221" y="83" width="159" height="56" rx="8" />
+            <text x="300" y="102" class="" text-anchor="middle" dominant-baseline="central">
+              再試行してよい?
+            </text>
+            <text x="300" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              isRetryable(error)
+            </text>
+            <rect class="node" x="210" y="157" width="181" height="56" rx="8" />
+            <text x="300" y="176" class="" text-anchor="middle" dominant-baseline="central">
+              回数が残っている?
+            </text>
+            <text x="300" y="194" class="" text-anchor="middle" dominant-baseline="central">
+              attempt &lt; maxAttempts
+            </text>
+            <rect class="node" x="218" y="231" width="163" height="56" rx="8" />
+            <text x="300" y="250" class="" text-anchor="middle" dominant-baseline="central">
+              待ち時間を決める
+            </text>
+            <text x="300" y="268" class="" text-anchor="middle" dominant-baseline="central">
+              ヒント ?? バックオフ
+            </text>
+            <rect class="node" x="225" y="314" width="150" height="38" rx="8" />
+            <text x="300" y="333" class="" text-anchor="middle" dominant-baseline="central">
+              maxDelayMs 以下?
+            </text>
+            <rect class="node" x="225" y="388" width="150" height="38" rx="8" />
+            <text x="300" y="407" class="" text-anchor="middle" dominant-baseline="central">
+              onRetry → sleep
+            </text>
+            <rect class="node bad" x="485" y="92" width="150" height="38" rx="8" />
+            <text x="560" y="111" class="" text-anchor="middle" dominant-baseline="central">
+              そのまま throw
+            </text>
+            <rect class="node bad" x="475" y="166" width="169" height="38" rx="8" />
+            <text x="560" y="185" class="" text-anchor="middle" dominant-baseline="central">
+              RetryExhaustedError
+            </text>
+            <rect class="node bad" x="485" y="314" width="151" height="38" rx="8" />
+            <text x="560" y="333" class="" text-anchor="middle" dominant-baseline="central">
+              元のエラーを throw
+            </text>
+            <rect class="node key" x="25" y="194" width="150" height="56" rx="8" />
+            <text x="100" y="213" class="" text-anchor="middle" dominant-baseline="central">
+              attempt + 1
+            </text>
+            <text x="100" y="231" class="" text-anchor="middle" dominant-baseline="central">
+              次の試行
+            </text>
+            <text x="308" y="148" class="el" text-anchor="start" dominant-baseline="central">
+              はい
+            </text>
+            <text x="432" y="100" class="el" text-anchor="middle" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="308" y="222" class="el" text-anchor="start" dominant-baseline="central">
+              はい
+            </text>
+            <text x="433" y="174" class="el" text-anchor="middle" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="308" y="370" class="el" text-anchor="start" dominant-baseline="central">
+              はい
+            </text>
+            <text x="430" y="322" class="el" text-anchor="middle" dominant-baseline="central">
+              いいえ
+            </text>
+          </svg>
+          <figcaption>
+            失敗したときの判断の順番。抜ける条件を先に並べるので、<code>if</code> が入れ子にならない
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): retry</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/async/retry.ts(49行目〜)</span>
+<span class="tk-c">/**
+ * fn を最大 policy.maxAttempts 回まで実行する。
+ * - 成功したらその値を返す。
+ * - isRetryable が false のエラーは、そのまま(ラップせず)投げる。
+ * - 待つべき時間(ヒントまたはバックオフ)が maxDelayMs を超える場合も、元のエラーをそのまま投げる。
+ * - 試行回数を使い切ったら RetryExhaustedError を投げる(lastError に最後のエラーを持つ)。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">retry</span>&lt;<span class="tk-t">T</span>&gt;(
+  fn: (attempt: <span class="tk-k">number</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt;,
+  options: <span class="tk-t">RetryOptions</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">T</span>&gt; {
+  <span class="tk-k">const</span> { policy, isRetryable } = options;
+  <span class="tk-k">const</span> sleep = options.sleep ?? realSleep;
+  <span class="tk-k">const</span> random = options.random ?? <span class="tk-t">Math</span>.random;
+
+  <span class="tk-k">for</span> (<span class="tk-k">let</span> attempt = <span class="tk-n">1</span>; ; attempt += <span class="tk-n">1</span>) {
+    <span class="tk-k">try</span> {
+      <span class="tk-k">return</span> <span class="tk-k">await</span> <span class="tk-f">fn</span>(attempt);
+    } <span class="tk-k">catch</span> (error) {
+      <span class="tk-k">if</span> (!<span class="tk-f">isRetryable</span>(error)) <span class="tk-k">throw</span> error;
+      <span class="tk-k">if</span> (attempt &gt;= policy.maxAttempts) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">RetryExhaustedError</span>(attempt, error);
+
+      <span class="tk-k">const</span> hint = options.delayHintMs?.(error);
+      <span class="tk-k">const</span> delayMs = hint ?? <span class="tk-f">computeBackoffMs</span>(attempt, policy, random);
+      <span class="tk-k">if</span> (delayMs &gt; policy.maxDelayMs) <span class="tk-k">throw</span> error;
+
+      options.onRetry?.({ attempt, delayMs, error });
+      <span class="tk-k">await</span> <span class="tk-f">sleep</span>(delayMs);
+    }
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>for</code> に終了条件が無いのは、抜け道が必ず <code>return</code> か
+            <code>throw</code> だから
+          </li>
+          <li>
+            再試行しないエラーは<strong>そのまま</strong>投げる。包むと呼び出し側が種類を判定できない
+          </li>
+          <li>
+            <code>??</code> は <code>null</code> / <code>undefined</code> のときだけ右を使う。<code
+              >||</code
+            >
+            にすると、ヒント <code>0</code> が無視される
+          </li>
+          <li><code>sleep</code> も注入できるので、テストは実際に待たない</li>
+        </ul>
+      </section>
+      <section>
+        <h2>mapWithConcurrency</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>limit</code>
+          人の作業者を起動し、全員が「次の番号」を取り合う形にします。作業者は仕事が無くなったら終了します。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 620 140"
+            style="max-width: 620px"
+            role="img"
+            aria-label="`limit = 2` で要素0〜4を処理する。空いた作業者が次の番号を取る。結果は `results[番号]` に入るので、終わる順が違っても入力と同じ順になる"
+          >
+            <defs>
+              <marker
+                id="ah10"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <text x="84" y="28" class="" text-anchor="end" dominant-baseline="central">
+              作業者1
+            </text>
+            <rect class="node" x="98" y="10" width="188" height="36" rx="6" />
+            <text x="192" y="28" class="" text-anchor="middle" dominant-baseline="central">
+              要素0
+            </text>
+            <rect class="node" x="290" y="10" width="124" height="36" rx="6" />
+            <text x="352" y="28" class="" text-anchor="middle" dominant-baseline="central">
+              要素2
+            </text>
+            <rect class="node" x="418" y="10" width="188" height="36" rx="6" />
+            <text x="512" y="28" class="" text-anchor="middle" dominant-baseline="central">
+              要素4
+            </text>
+            <text x="84" y="76" class="" text-anchor="end" dominant-baseline="central">
+              作業者2
+            </text>
+            <rect class="node key" x="98" y="58" width="124" height="36" rx="6" />
+            <text x="160" y="76" class="" text-anchor="middle" dominant-baseline="central">
+              要素1
+            </text>
+            <rect class="node key" x="226" y="58" width="252" height="36" rx="6" />
+            <text x="352" y="76" class="" text-anchor="middle" dominant-baseline="central">
+              要素3
+            </text>
+            <line class="e" x1="96" y1="112" x2="608" y2="112" marker-end="url(#ah10)" />
+            <text x="604" y="128" class="el" text-anchor="end" dominant-baseline="central">
+              時間
+            </text>
+          </svg>
+          <figcaption>
+            <code>limit = 2</code> で要素0〜4を処理する。空いた作業者が次の番号を取る。結果は
+            <code>results[番号]</code> に入るので、終わる順が違っても入力と同じ順になる
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): mapWithConcurrency</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/async/concurrency.ts(2行目〜)</span>
+<span class="tk-c">/**
+ * items を最大 limit 個ずつ並行に処理する。結果は入力と同じ順序で返す。
+ * どれか1つでも reject したら、全体も reject する(新しい要素の開始はそれ以降行わない)。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">mapWithConcurrency</span>&lt;<span class="tk-t">T</span>, <span class="tk-t">U</span>&gt;(
+  items: <span class="tk-k">readonly</span> <span class="tk-t">T</span>[],
+  limit: <span class="tk-k">number</span>,
+  fn: (item: <span class="tk-t">T</span>, index: <span class="tk-k">number</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-t">U</span>&gt;,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">U</span>[]&gt; {
+  <span class="tk-k">if</span> (!<span class="tk-t">Number</span>.<span class="tk-f">isInteger</span>(limit) || limit &lt; <span class="tk-n">1</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">RangeError</span>(<span class="tk-s">'limit は1以上の整数'</span>);
+  <span class="tk-k">const</span> results = <span class="tk-k">new</span> <span class="tk-t">Array</span>&lt;<span class="tk-t">U</span>&gt;(items.length);
+  <span class="tk-k">let</span> next = <span class="tk-n">0</span>;
+  <span class="tk-k">let</span> failed = <span class="tk-k">false</span>;
+
+  <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">worker</span>(): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+    <span class="tk-k">while</span> (!failed) {
+      <span class="tk-k">const</span> index = next;
+      next += <span class="tk-n">1</span>;
+      <span class="tk-k">if</span> (index &gt;= items.length) <span class="tk-k">return</span>;
+      <span class="tk-k">try</span> {
+        results[index] = <span class="tk-k">await</span> <span class="tk-f">fn</span>(items[index] <span class="tk-k">as</span> <span class="tk-t">T</span>, index);
+      } <span class="tk-k">catch</span> (error) {
+        failed = <span class="tk-k">true</span>;
+        <span class="tk-k">throw</span> error;
+      }
+    }
+  }
+
+  <span class="tk-k">await</span> <span class="tk-t">Promise</span>.<span class="tk-f">all</span>(<span class="tk-t">Array</span>.<span class="tk-k">from</span>({ length: <span class="tk-t">Math</span>.<span class="tk-f">min</span>(limit, items.length) }, () =&gt; <span class="tk-f">worker</span>()));
+  <span class="tk-k">return</span> results;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            番号を取る2行(<code>const index = next; next += 1;</code>)の間に
+            <code>await</code> が無いので、他の作業者は割り込まない(JavaScript は1スレッド)
+          </li>
+          <li>結果を <code>results[index]</code> に入れるので、終わる順が違っても入力の順になる</li>
+          <li>
+            1つ失敗したら
+            <code>failed = true</code> にして、他の作業者が新しい仕事を取らないようにする
+          </li>
+          <li>
+            <code>items[index] as T</code> は、<code>noUncheckedIndexedAccess</code> の設定で型が
+            <code>T | undefined</code> になるため。直前の範囲チェックが根拠
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>items.map(fn)</code> を <code>Promise.all</code> に渡すだけ</td>
+                <td>全部が同時に始まり、<code>limit</code> が効かない</td>
+              </tr>
+              <tr>
+                <td><code>clearTimeout</code> を成功時だけ呼ぶ</td>
+                <td>失敗時にタイマーが残り、プロセスがすぐに終了しない</td>
+              </tr>
+              <tr>
+                <td>最後の失敗の後も待つ</td>
+                <td>結果が変わらないのに待つことになる</td>
+              </tr>
+              <tr>
+                <td><code>return fn(attempt)</code>(<code>await</code> なし)</td>
+                <td><code>catch</code> が失敗を捕まえられず、再試行されない</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run exercise -- 03</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li><code>withTimeout</code> がタイムアウトした後、<code>fn</code> の処理はどうなる?</li>
+          <li>Jitter が無いと何が困る?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="02-generics.html">← 課題02</a><a href="index.html">解説の一覧</a
+        ><a href="04-validation.html">課題04 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

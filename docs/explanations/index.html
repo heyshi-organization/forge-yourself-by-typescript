@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題の解説</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>課題の解説</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong>各課題は、自分で書いてから開いてください。
+      </p>
+      <section>
+        <h2>使い方</h2>
+        <ol>
+          <li>
+            課題文(<code>docs/exercises/</code>)を読み、まず自分で実装して
+            <code>npm run exercise -- &lt;番号&gt;</code> を実行する
+          </li>
+          <li>詰まったら、課題文のヒント1 → 2 → 3</li>
+          <li>それでも進めないときに、解説の「考え方」を読む。コードは最後に開く</li>
+          <li>開いた後は、閉じて自分の手で書き直す</li>
+        </ol>
+      </section>
+      <section>
+        <h2>全体のつながり: 1件の作成要求がたどる順番</h2>
+        <p>
+          どの課題が、アプリのどこを作っているかの地図です。ファイルは
+          <code>reference/src/</code> からの相対パスです。
+        </p>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>順</th>
+                <th>処理</th>
+                <th>ファイル</th>
+                <th>解説</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>起動して設定を読み、部品を組み立てる</td>
+                <td><code>main.ts / composition.ts</code></td>
+                <td>
+                  <a href="04-validation.html">04</a> /
+                  <a href="06-dependency-injection.html">06</a>
+                </td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><code>POST</code> を受けて入力を検証する</td>
+                <td><code>http/app.ts / schemas/repository.ts</code></td>
+                <td><a href="05-api-design.html">05</a> / <a href="04-validation.html">04</a></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>同じ要求かを確認して受け付ける</td>
+                <td><code>services/provisioning-service.ts の submit</code></td>
+                <td><a href="10-idempotency.html">10</a></td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>要求を保存する</td>
+                <td><code>db/sqlite-request-repository.ts の createOrGet</code></td>
+                <td>
+                  <a href="09-database.html">09</a> / <a href="06-dependency-injection.html">06</a>
+                </td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>実行権を取って処理する</td>
+                <td><code>services/provisioning-service.ts の process</code></td>
+                <td>
+                  <a href="06-dependency-injection.html">06</a> /
+                  <a href="01-typescript-types.html">01</a>
+                </td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>GitHub に作成を依頼する</td>
+                <td><code>provisioning/resilient-provisioner.ts</code></td>
+                <td>
+                  <a href="08-error-handling.html">08</a> / <a href="03-async-await.html">03</a>
+                </td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td>結果を保存する</td>
+                <td><code>services/provisioning-service.ts の finalize</code></td>
+                <td>
+                  <a href="06-dependency-injection.html">06</a> /
+                  <a href="09-database.html">09</a> / <a href="02-generics.html">02</a>
+                </td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td>応答を返す。失敗はエラー形式にする</td>
+                <td><code>http/resource.ts / http/errors.ts</code></td>
+                <td>
+                  <a href="05-api-design.html">05</a> / <a href="01-typescript-types.html">01</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>全体のつながり: 層の構造</h2>
+        <figure class="dg">
+          <svg
+            viewBox="50 4 712 411"
+            style="max-width: 712px"
+            role="img"
+            aria-label="上から下へ呼び出す。どの層も、下の層をインターフェース越しに使う。括弧の数字は課題の番号"
+          >
+            <defs>
+              <marker
+                id="ah30"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="675" y1="242" x2="675" y2="262" marker-end="url(#ah30)" />
+            <line class="e" x1="135" y1="242" x2="135" y2="271" marker-end="url(#ah30)" />
+            <line class="e" x1="508" y1="158" x2="594" y2="185" marker-end="url(#ah30)" />
+            <line class="e" x1="302" y1="158" x2="214" y2="185" marker-end="url(#ah30)" />
+            <line class="e" x1="405" y1="74" x2="405" y2="94" marker-end="url(#ah30)" />
+            <rect class="node" x="278" y="14" width="254" height="56" rx="8" />
+            <text x="405" y="33" class="" text-anchor="middle" dominant-baseline="central">
+              HTTP 層
+            </text>
+            <text x="405" y="51" class="" text-anchor="middle" dominant-baseline="central">
+              http/app.ts・http/errors.ts(05)
+            </text>
+            <rect class="node key" x="244" y="98" width="323" height="56" rx="8" />
+            <text x="405" y="117" class="" text-anchor="middle" dominant-baseline="central">
+              サービス
+            </text>
+            <text x="405" y="135" class="" text-anchor="middle" dominant-baseline="central">
+              services/provisioning-service.ts(06・10)
+            </text>
+            <rect class="node" x="60" y="182" width="150" height="56" rx="8" />
+            <text x="135" y="201" class="" text-anchor="middle" dominant-baseline="central">
+              保存先
+            </text>
+            <text x="135" y="219" class="" text-anchor="middle" dominant-baseline="central">
+              db/(06・09)
+            </text>
+            <rect class="node" x="598" y="182" width="153" height="56" rx="8" />
+            <text x="675" y="201" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub 側の処理
+            </text>
+            <text x="675" y="219" class="" text-anchor="middle" dominant-baseline="central">
+              provisioning/(08)
+            </text>
+            <rect class="node" x="60" y="275" width="150" height="38" rx="8" />
+            <text x="135" y="294" class="" text-anchor="middle" dominant-baseline="central">
+              SQLite
+            </text>
+            <rect class="node" x="600" y="266" width="150" height="56" rx="8" />
+            <text x="675" y="285" class="" text-anchor="middle" dominant-baseline="central">
+              GitHub API
+            </text>
+            <text x="675" y="303" class="" text-anchor="middle" dominant-baseline="central">
+              github/(08)
+            </text>
+            <rect class="node dim" x="151" y="367" width="509" height="38" rx="8" />
+            <text x="405" y="386" class="" text-anchor="middle" dominant-baseline="central">
+              全体で使う部品: domain/(01)・shared/(02)・async/(03)・schemas/(04)
+            </text>
+          </svg>
+          <figcaption>
+            上から下へ呼び出す。どの層も、下の層をインターフェース越しに使う。括弧の数字は課題の番号
+          </figcaption>
+        </figure>
+      </section>
+      <section>
+        <h2>一覧</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>課題</th>
+                <th>内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>01</td>
+                <td>
+                  <a href="01-typescript-types.html">TypeScriptの型(ドメインモデルと状態遷移)</a>
+                </td>
+              </tr>
+              <tr>
+                <td>02</td>
+                <td><a href="02-generics.html">ジェネリクス(Result / Page)</a></td>
+              </tr>
+              <tr>
+                <td>03</td>
+                <td>
+                  <a href="03-async-await.html">非同期処理(タイムアウト・リトライ・並行制御)</a>
+                </td>
+              </tr>
+              <tr>
+                <td>04</td>
+                <td><a href="04-validation.html">入力値検証(Zod・設定)</a></td>
+              </tr>
+              <tr>
+                <td>05</td>
+                <td><a href="05-api-design.html">API設計(Fastify)</a></td>
+              </tr>
+              <tr>
+                <td>06</td>
+                <td><a href="06-dependency-injection.html">依存性の注入(DI)とサービス層</a></td>
+              </tr>
+              <tr>
+                <td>07</td>
+                <td><a href="07-testing.html">テストを書く(ミューテーション検査)</a></td>
+              </tr>
+              <tr>
+                <td>08</td>
+                <td>
+                  <a href="08-error-handling.html"
+                    >エラーハンドリング(分類・リトライ・ログの秘匿)</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td>09</td>
+                <td><a href="09-database.html">データベース(SQLite)</a></td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td><a href="10-idempotency.html">冪等性と障害からの復旧</a></td>
+              </tr>
+              <tr>
+                <td>11</td>
+                <td><a href="11-security.html">セキュリティ演習</a></td>
+              </tr>
+              <tr>
+                <td>12</td>
+                <td><a href="12-ci-cd.html">CI/CD(GitHub Actions)</a></td>
+              </tr>
+              <tr>
+                <td>13</td>
+                <td><a href="13-final-project.html">最終課題(レビュー・品質改善)</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

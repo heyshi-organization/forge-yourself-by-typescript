@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題01の解説: TypeScriptの型(ドメインモデルと状態遷移)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav><a href="index.html">解説の一覧</a><a href="02-generics.html">課題02 →</a></nav>
+      <h1>課題01の解説: TypeScriptの型(ドメインモデルと状態遷移)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/01-typescript-types.md</code></p>
+      <p>
+        この課題の中心は「<strong>ありえないデータを、型で書けなくする</strong>」こと。先に「どの状態が、どのデータを持つか」を表にしてから型にします。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/request.ts"
+                    ><code>reference/src/domain/request.ts</code></a
+                  >
+                </td>
+                <td>作成要求の型。アプリ全体がこの型を使う</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/state-machine.ts"
+                    ><code>reference/src/domain/state-machine.ts</code></a
+                  >
+                </td>
+                <td>状態遷移のルール</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/resource.ts"
+                    ><code>reference/src/http/resource.ts</code></a
+                  >
+                </td>
+                <td>内部の型を、API で返す形に変換する。<code>assertNever</code> を使う</td>
+                <td><strong>この課題で実装</strong>(1行)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: なし(最初の課題)</li>
+          <li>
+            <strong>この成果を使う場所</strong>: 型は全体で使う。<code>assertTransition</code>
+            は課題06・09の <code>transition</code>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>as const</code> の配列から Union 型を作る</li>
+          <li>状態に関係なく持つ項目の型(<code>RepositorySpec</code> など)を作る</li>
+          <li>状態ごとの型を <code>|</code> でつないで <code>RepositoryRequest</code> を作る</li>
+          <li>状態遷移表と、それを使う小さな関数を書く</li>
+        </ol>
+      </section>
+      <section>
+        <h2>配列から型を作る</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>REQUEST_STATUSES</code> は実行時の値(入力値検証で使う)、<code>RequestStatus</code>
+          は型です。同じ4つを2回手書きすると、片方の直し忘れが起きます。<strong>値を1か所に書き、型はそこから導出</strong>します。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="52 5 811 76"
+            style="max-width: 811px"
+            role="img"
+            aria-label="値を1か所に書き、型はそこから作る。右の2つは型なので、コンパイル後には消える"
+          >
+            <defs>
+              <marker
+                id="ah1"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="547" y1="43" x2="593" y2="43" marker-end="url(#ah1)" />
+            <line class="e" x1="232" y1="43" x2="323" y2="43" marker-end="url(#ah1)" />
+            <rect class="node key" x="62" y="15" width="165" height="56" rx="8" />
+            <text x="145" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              REQUEST_STATUSES
+            </text>
+            <text x="145" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              値(実行時に残る)
+            </text>
+            <rect class="node" x="327" y="15" width="216" height="56" rx="8" />
+            <text x="435" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              typeof REQUEST_STATUSES
+            </text>
+            <text x="435" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              readonly ['PENDING', …]
+            </text>
+            <rect class="node ok" x="597" y="15" width="256" height="56" rx="8" />
+            <text x="725" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              [number]
+            </text>
+            <text x="725" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              'PENDING' | 'PROCESSING' | …
+            </text>
+            <text x="277" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              typeof
+            </text>
+            <text x="570" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              [number]
+            </text>
+          </svg>
+          <figcaption>
+            値を1か所に書き、型はそこから作る。右の2つは型なので、コンパイル後には消える
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): domain/request.ts の型</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/domain/request.ts(11行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">RequestStatus</span> = (<span class="tk-k">typeof</span> <span class="tk-n">REQUEST_STATUSES</span>)[<span class="tk-k">number</span>];
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Visibility</span> = (<span class="tk-k">typeof</span> <span class="tk-n">VISIBILITIES</span>)[<span class="tk-k">number</span>];
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">OwnerType</span> = (<span class="tk-k">typeof</span> <span class="tk-n">OWNER_TYPES</span>)[<span class="tk-k">number</span>];</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>as const</code> を付けると、配列の型が
+            <code>string[]</code> ではなく「この4つの文字列の読み取り専用タプル」になる
+          </li>
+          <li>
+            <code>(typeof X)[number]</code> は「配列 X の、どれかの要素の型」。結果は4つの文字列の
+            Union
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>状態ごとの型(判別可能Union)</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>status?:</code> や
+          <code>repository?:</code> のように任意項目を並べた1つの型にすると、「SUCCEEDED なのに
+          repository が無い」データが作れてしまいます。<strong>状態ごとに別の形</strong>を定義して
+          <code>|</code> でつなぎます。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="17 5 847 231"
+            style="max-width: 847px"
+            role="img"
+            aria-label="共通部分に、`status` ごとの項目を `&amp;` で足し、4つを `|` でつなぐ。`status` を確かめると、その箱の項目だけが使える"
+          >
+            <defs>
+              <marker
+                id="ah2"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="501" y1="75" x2="662" y2="148" marker-end="url(#ah2)" />
+            <line class="e" x1="454" y1="75" x2="507" y2="148" marker-end="url(#ah2)" />
+            <line class="e" x1="406" y1="75" x2="346" y2="157" marker-end="url(#ah2)" />
+            <line class="e" x1="359" y1="75" x2="178" y2="157" marker-end="url(#ah2)" />
+            <rect class="node key" x="332" y="15" width="195" height="56" rx="8" />
+            <text x="430" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              RequestBase
+            </text>
+            <text x="430" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              id / spec / createdAt …
+            </text>
+            <rect class="node" x="27" y="161" width="161" height="56" rx="8" />
+            <text x="108" y="180" class="" text-anchor="middle" dominant-baseline="central">
+              status: 'PENDING'
+            </text>
+            <text x="108" y="198" class="" text-anchor="middle" dominant-baseline="central">
+              (追加なし)
+            </text>
+            <rect class="node" x="229" y="161" width="187" height="56" rx="8" />
+            <text x="322" y="180" class="" text-anchor="middle" dominant-baseline="central">
+              status: 'PROCESSING'
+            </text>
+            <text x="322" y="198" class="" text-anchor="middle" dominant-baseline="central">
+              + startedAt
+            </text>
+            <rect class="node ok" x="435" y="152" width="204" height="74" rx="8" />
+            <text x="538" y="171" class="" text-anchor="middle" dominant-baseline="central">
+              status: 'SUCCEEDED'
+            </text>
+            <text x="538" y="189" class="" text-anchor="middle" dominant-baseline="central">
+              + startedAt / finishedAt
+            </text>
+            <text x="538" y="207" class="" text-anchor="middle" dominant-baseline="central">
+              + repository / warnings
+            </text>
+            <rect class="node bad" x="650" y="152" width="204" height="74" rx="8" />
+            <text x="752" y="171" class="" text-anchor="middle" dominant-baseline="central">
+              status: 'FAILED'
+            </text>
+            <text x="752" y="189" class="" text-anchor="middle" dominant-baseline="central">
+              + startedAt / finishedAt
+            </text>
+            <text x="752" y="207" class="" text-anchor="middle" dominant-baseline="central">
+              + error
+            </text>
+          </svg>
+          <figcaption>
+            共通部分に、<code>status</code> ごとの項目を <code>&amp;</code> で足し、4つを
+            <code>|</code> でつなぐ。<code>status</code> を確かめると、その箱の項目だけが使える
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): RepositorySpec と GitHubRepositoryInfo</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/domain/request.ts(15行目〜)</span>
+<span class="tk-c">/** GitHubに作ってほしいリポジトリの仕様(入力値検証済み)。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">interface</span> <span class="tk-t">RepositorySpec</span> {
+  <span class="tk-k">readonly</span> owner: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> ownerType: <span class="tk-t">OwnerType</span>;
+  <span class="tk-k">readonly</span> name: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> description: <span class="tk-k">string</span> | <span class="tk-k">null</span>;
+  <span class="tk-k">readonly</span> visibility: <span class="tk-t">Visibility</span>;
+  <span class="tk-k">readonly</span> autoInit: <span class="tk-k">boolean</span>;
+  <span class="tk-k">readonly</span> topics: <span class="tk-k">readonly</span> <span class="tk-k">string</span>[];
+}
+
+<span class="tk-c">// ▼ reference/src/domain/request.ts(26行目〜)</span>
+<span class="tk-c">/** GitHub上に作成されたリポジトリの情報。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">interface</span> <span class="tk-t">GitHubRepositoryInfo</span> {
+  <span class="tk-k">readonly</span> id: <span class="tk-k">number</span>;
+  <span class="tk-k">readonly</span> fullName: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> htmlUrl: <span class="tk-k">string</span>;
+  <span class="tk-c">/** GitHubが記録した作成日時(ISO 8601)。 */</span>
+  <span class="tk-k">readonly</span> createdAt: <span class="tk-k">string</span>;
+}
+
+<span class="tk-c">// ▼ reference/src/domain/request.ts(35行目〜)</span>
+<span class="tk-c">/** 利用者に見せてよいエラー情報(内部の詳細は含めない)。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">interface</span> <span class="tk-t">RequestError</span> {
+  <span class="tk-k">readonly</span> code: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> message: <span class="tk-k">string</span>;
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): RepositoryRequest</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/domain/request.ts(41行目〜)</span>
+<span class="tk-k">interface</span> <span class="tk-t">RequestBase</span> {
+  <span class="tk-k">readonly</span> id: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> idempotencyKey: <span class="tk-k">string</span>;
+  <span class="tk-c">/** specのSHA-256。同じIdempotency-Keyで内容が違う要求を検出するために使う。 */</span>
+  <span class="tk-k">readonly</span> requestHash: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> spec: <span class="tk-t">RepositorySpec</span>;
+  <span class="tk-k">readonly</span> createdAt: <span class="tk-k">string</span>;
+  <span class="tk-k">readonly</span> updatedAt: <span class="tk-k">string</span>;
+}
+
+<span class="tk-c">// ▼ reference/src/domain/request.ts(51行目〜)</span>
+<span class="tk-c">/**
+ * 状態ごとに「持っているはずのフィールド」が変わるので、判別可能なUnion型で表す。
+ * status を絞り込む(narrowing)と、対応するフィールドが型安全に使える。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">RepositoryRequest</span> =
+  | (<span class="tk-t">RequestBase</span> &amp; { <span class="tk-k">readonly</span> status: <span class="tk-s">'PENDING'</span> })
+  | (<span class="tk-t">RequestBase</span> &amp; { <span class="tk-k">readonly</span> status: <span class="tk-s">'PROCESSING'</span>; <span class="tk-k">readonly</span> startedAt: <span class="tk-k">string</span> })
+  | (<span class="tk-t">RequestBase</span> &amp; {
+      <span class="tk-k">readonly</span> status: <span class="tk-s">'SUCCEEDED'</span>;
+      <span class="tk-k">readonly</span> startedAt: <span class="tk-k">string</span>;
+      <span class="tk-k">readonly</span> finishedAt: <span class="tk-k">string</span>;
+      <span class="tk-k">readonly</span> repository: <span class="tk-t">GitHubRepositoryInfo</span>;
+      <span class="tk-c">/** 例: topicsの設定に失敗したが、リポジトリ自体は作成済み。 */</span>
+      <span class="tk-k">readonly</span> warnings: <span class="tk-k">readonly</span> <span class="tk-k">string</span>[];
+    })
+  | (<span class="tk-t">RequestBase</span> &amp; {
+      <span class="tk-k">readonly</span> status: <span class="tk-s">'FAILED'</span>;
+      <span class="tk-k">readonly</span> startedAt: <span class="tk-k">string</span>;
+      <span class="tk-k">readonly</span> finishedAt: <span class="tk-k">string</span>;
+      <span class="tk-k">readonly</span> error: <span class="tk-t">RequestError</span>;
+    });</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            共通項目は
+            <code>RequestBase</code> にまとめ、<code>&amp;</code>(交差型)で状態ごとの項目を足す
+          </li>
+          <li>
+            <code>status</code>
+            が各型で違うリテラル型になっているので、<strong>判別子</strong>になる。<code
+              >if (r.status === "SUCCEEDED")</code
+            >
+            の中では <code>r.repository</code> が使える
+          </li>
+          <li><code>RequestBase</code> は外で使わないので <code>export</code> しない</li>
+          <li>
+            <code>readonly</code> は「作った後に書き換えない」という約束をコンパイラに検査させる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>状態遷移と網羅性チェック</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>if</code>
+          を並べる代わりに、「どこからどこへ行けるか」を<strong>表(データ)</strong>にします。関数は表を引くだけになります。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="15 2 710 236"
+            style="max-width: 710px"
+            role="img"
+            aria-label="`ALLOWED_TRANSITIONS` が表す遷移。矢印が無い遷移は `assertTransition` が例外にする"
+          >
+            <defs>
+              <marker
+                id="ah3"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e bad" x1="500" y1="72" x2="500" y2="168" marker-end="url(#ah3)" />
+            <line class="e" x1="358" y1="143" x2="421" y2="168" marker-end="url(#ah3)" />
+            <line class="e" x1="358" y1="97" x2="421" y2="72" marker-end="url(#ah3)" />
+            <line class="e" x1="179" y1="120" x2="221" y2="120" marker-end="url(#ah3)" />
+            <rect class="node" x="25" y="101" width="150" height="38" rx="8" />
+            <text x="100" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              PENDING
+            </text>
+            <rect class="node key" x="225" y="101" width="150" height="38" rx="8" />
+            <text x="300" y="120" class="" text-anchor="middle" dominant-baseline="central">
+              PROCESSING
+            </text>
+            <rect class="node ok" x="425" y="12" width="150" height="56" rx="8" />
+            <text x="500" y="31" class="" text-anchor="middle" dominant-baseline="central">
+              SUCCEEDED
+            </text>
+            <text x="500" y="49" class="" text-anchor="middle" dominant-baseline="central">
+              (終端)
+            </text>
+            <rect class="node bad" x="425" y="172" width="150" height="56" rx="8" />
+            <text x="500" y="191" class="" text-anchor="middle" dominant-baseline="central">
+              FAILED
+            </text>
+            <text x="500" y="209" class="" text-anchor="middle" dominant-baseline="central">
+              (終端)
+            </text>
+            <text x="508" y="120" class="el" text-anchor="start" dominant-baseline="central">
+              不正: InvalidTransitionError
+            </text>
+          </svg>
+          <figcaption>
+            <code>ALLOWED_TRANSITIONS</code> が表す遷移。矢印が無い遷移は
+            <code>assertTransition</code> が例外にする
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): ALLOWED_TRANSITIONS と4つの関数</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/domain/state-machine.ts(14行目〜)</span>
+<span class="tk-c">/** 許可される遷移の一覧。ここに無い遷移はすべて不正。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-n">ALLOWED_TRANSITIONS</span>: <span class="tk-t">Readonly</span>&lt;<span class="tk-t">Record</span>&lt;<span class="tk-t">RequestStatus</span>, <span class="tk-k">readonly</span> <span class="tk-t">RequestStatus</span>[]&gt;&gt; = {
+  <span class="tk-n">PENDING</span>: [<span class="tk-s">'PROCESSING'</span>],
+  <span class="tk-n">PROCESSING</span>: [<span class="tk-s">'SUCCEEDED'</span>, <span class="tk-s">'FAILED'</span>],
+  <span class="tk-n">SUCCEEDED</span>: [],
+  <span class="tk-n">FAILED</span>: [],
+};
+
+<span class="tk-c">// ▼ reference/src/domain/state-machine.ts(22行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">canTransition</span>(<span class="tk-k">from</span>: <span class="tk-t">RequestStatus</span>, to: <span class="tk-t">RequestStatus</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">return</span> <span class="tk-n">ALLOWED_TRANSITIONS</span>[<span class="tk-k">from</span>].<span class="tk-f">includes</span>(to);
+}
+
+<span class="tk-c">// ▼ reference/src/domain/state-machine.ts(26行目〜)</span>
+<span class="tk-c">/** SUCCEEDED / FAILED は終端状態。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">isTerminal</span>(status: <span class="tk-t">RequestStatus</span>): <span class="tk-k">boolean</span> {
+  <span class="tk-k">return</span> <span class="tk-n">ALLOWED_TRANSITIONS</span>[status].length === <span class="tk-n">0</span>;
+}
+
+<span class="tk-c">// ▼ reference/src/domain/state-machine.ts(31行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">assertTransition</span>(<span class="tk-k">from</span>: <span class="tk-t">RequestStatus</span>, to: <span class="tk-t">RequestStatus</span>): <span class="tk-k">void</span> {
+  <span class="tk-k">if</span> (!<span class="tk-f">canTransition</span>(<span class="tk-k">from</span>, to)) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">InvalidTransitionError</span>(<span class="tk-k">from</span>, to);
+}
+
+<span class="tk-c">// ▼ reference/src/domain/state-machine.ts(35行目〜)</span>
+<span class="tk-c">/** switch の網羅性チェック用。到達したらコンパイルエラーで気づける。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">assertNever</span>(value: <span class="tk-k">never</span>): <span class="tk-k">never</span> {
+  <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`到達不能な値です: ${JSON.stringify(value)}`</span>);
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>Record&lt;RequestStatus, ...&gt;</code>
+            にすると、状態のキーを1つでも書き忘れるとコンパイルエラーになる
+          </li>
+          <li>
+            <code>isTerminal</code>
+            は状態名を並べず「遷移先が0個」で判定する。表を直せば自動で追従する
+          </li>
+          <li>
+            <code>assertNever</code> の引数は <code>never</code>。すべての状態を
+            <code>case</code> で処理した後の <code>default</code> では値の型が
+            <code>never</code> になる。状態を増やして
+            <code>case</code> を忘れると、ここが型エラーになる
+          </li>
+          <li>
+            <code>http/resource.ts</code> は <code>return assertNever(request as never);</code> を
+            <code>return assertNever(request);</code> に直す。型が正しければコンパイルが通る
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>status: string</code> にする</td>
+                <td>絞り込みができず、<code>"SUCESS"</code> のようなタイプミスも通る</td>
+              </tr>
+              <tr>
+                <td>任意項目(<code>?</code>)を並べた1つの <code>interface</code></td>
+                <td>
+                  ありえない組み合わせが作れる。使う側が毎回
+                  <code>undefined</code> を確認することになる
+                </td>
+              </tr>
+              <tr>
+                <td><code>as</code> や <code>!</code> で型エラーを消す</td>
+                <td>型の間違いに気づけなくなる(受け入れ条件でも禁止)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run exercise -- 01
+npm run typecheck</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>判別可能Unionで、<code>status</code> はどんな役割をしている?</li>
+          <li>状態を <code>CANCELLED</code> に増やしたら、コンパイラはどこを教えてくれる?</li>
+        </ul>
+      </section>
+      <nav><a href="index.html">解説の一覧</a><a href="02-generics.html">課題02 →</a></nav>
+    </main>
+  </body>
+</html>

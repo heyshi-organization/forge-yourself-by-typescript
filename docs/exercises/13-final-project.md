@@ -30,7 +30,7 @@
 ### A. 全検査を通す
 
 ```bash
-npm run verify      # 型・lint・フォーマット・テスト・カバレッジ・受け入れテスト・ワークフロー検査・秘密検査・演習の検証・npm audit
+npm run verify      # 型・lint・フォーマット・テスト・カバレッジ・受け入れテスト・ミューテーション自己検査・演習の検証・ワークフロー検査・秘密検査・ビルド・npm audit
 ```
 
 starter の受け入れテストは `npm run exercise` で全て ✅ にする。

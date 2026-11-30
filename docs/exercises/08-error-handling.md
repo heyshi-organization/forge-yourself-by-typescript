@@ -82,7 +82,7 @@ Prov ──POST(再試行)──▶ GitHub: 422 すでに存在する   ← 自�
 | 関数                                                    | 仕様                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `redactString(value)`                                   | 文字列中の秘密の形(上の「値の形」)を `[REDACTED]`(定数 `REDACTED`)に置換。URL内の認証情報は `https://[REDACTED]@host` の形で、ホストは残す                                                                                                                                                                            |
-| `redactSecrets(value, depth = 0, seen = new WeakSet())` | 値から秘密を除いた**コピー**を返す(元は変更しない)。文字列 → `redactString`。キー名が秘密っぽいキーの値 → `[REDACTED]`。配列・オブジェクトは再帰(階層 8 を超えたら `'[TRUNCATED]'`、**循環参照**は `'[CIRCULAR]'`)。`Error` → `{ name, message(伏せ字済み), stack(伏せ字済み), cause(再帰) }`。プリミティブはそのまま |
+| `redactSecrets(value, depth = 0, seen = new WeakSet())` | 値から秘密を除いた**コピー**を返す(元は変更しない)。文字列 → `redactString`。キー名が秘密っぽいキーの値 → `[REDACTED]`。配列・オブジェクトは再帰(階層 8 を超えたら `'[TRUNCATED]'`、**循環参照**は `'[CIRCULAR]'`。同じオブジェクトが2回現れるだけなら循環ではないので、中身を残す)。`Error` → `{ name, message(伏せ字済み), stack(伏せ字済み), cause(再帰) }`。プリミティブはそのまま |
 
 ## 5. 実装対象ファイル
 
@@ -139,7 +139,7 @@ if (typeof error !== 'object' || error === null)
 
 <details><summary>ヒント3: redactSecrets の再帰</summary>
 
-`seen: WeakSet<object>` に訪問済みを入れ、再訪したら `'[CIRCULAR]'`。`depth >= 8` なら `'[TRUNCATED]'`。
+`seen: WeakSet<object>` に**いまたどっている途中の**オブジェクトを入れ、そこに戻ったら `'[CIRCULAR]'`。たどり終えたら `seen.delete` で外す(外さないと、同じオブジェクトが2回現れただけで循環と判定される)。`depth >= 8` なら `'[TRUNCATED]'`。
 `Error` は `Object.entries` で列挙できない(`message` は列挙不可)ので、**先に** `instanceof Error` で分岐して `name` `message` `stack` `cause` を明示的に取り出す。
 キー名の判定は `/token|secret|password|passwd|authorization|api[-_]?key|cookie|private[-_]?key/i`。
 

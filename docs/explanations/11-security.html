@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題11の解説: セキュリティ演習</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="10-idempotency.html">← 課題10</a><a href="index.html">解説の一覧</a
+        ><a href="12-ci-cd.html">課題12 →</a>
+      </nav>
+      <h1>課題11の解説: セキュリティ演習</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/11-security.md</code></p>
+      <p>
+        8つの脆弱性の直し方の要点です。修正版は、<strong>自分で直してテストが通った後に</strong>比べてください。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/security-labs/README.md"
+                    ><code>security-labs/README.md</code></a
+                  >
+                </td>
+                <td>進め方と CodeQL の実測結果</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/tree/main/security-labs/"
+                    ><code>security-labs/</code></a
+                  >
+                </td>
+                <td>各演習の脆弱版・テスト・修正版</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>:
+            課題04の検証、課題05のエラー処理、課題09のバインド変数
+          </li>
+          <li><strong>この成果を使う場所</strong>: 課題13のレビュー観点</li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>npm run lab:start -- &lt;番号&gt;</code></li>
+          <li>テストが失敗することを確認</li>
+          <li>原因を言葉にしてから直す</li>
+          <li>修正版と比べる</li>
+        </ol>
+      </section>
+      <section>
+        <h2>どの演習でも同じ考え方</h2>
+        <figure class="dg">
+          <svg
+            viewBox="23 5 651 265"
+            style="max-width: 651px"
+            role="img"
+            aria-label="インジェクションは「構造」と「データ」が1つの文字列に混ざることで起きる(上)。バインド変数や引数の配列は、データを別の経路で渡す(下)"
+          >
+            <defs>
+              <marker
+                id="ah28"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="196" y1="234" x2="507" y2="205" marker-end="url(#ah28)" />
+            <line class="e" x1="206" y1="163" x2="507" y2="190" marker-end="url(#ah28)" />
+            <line class="e" x1="460" y1="43" x2="508" y2="43" marker-end="url(#ah28)" />
+            <line class="e" x1="206" y1="43" x2="245" y2="43" marker-end="url(#ah28)" />
+            <rect class="node bad" x="33" y="24" width="170" height="38" rx="8" />
+            <text x="118" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              '… status = ' + 入力
+            </text>
+            <rect class="node bad" x="249" y="24" width="207" height="38" rx="8" />
+            <text x="352" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              … status = '' OR '1'='1'
+            </text>
+            <rect class="node bad" x="512" y="15" width="150" height="56" rx="8" />
+            <text x="588" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              DB: OR 以降も
+            </text>
+            <text x="588" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              条件として実行
+            </text>
+            <rect class="node ok" x="33" y="136" width="170" height="38" rx="8" />
+            <text x="118" y="155" class="" text-anchor="middle" dominant-baseline="central">
+              '… status = ?'(構造)
+            </text>
+            <rect class="node ok" x="42" y="222" width="150" height="38" rx="8" />
+            <text x="118" y="241" class="" text-anchor="middle" dominant-baseline="central">
+              [入力](データ)
+            </text>
+            <rect class="node ok" x="511" y="179" width="153" height="38" rx="8" />
+            <text x="588" y="198" class="" text-anchor="middle" dominant-baseline="central">
+              DB: 入力はただの値
+            </text>
+            <text x="226" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              連結
+            </text>
+            <text x="484" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              解釈
+            </text>
+          </svg>
+          <figcaption>
+            インジェクションは「構造」と「データ」が1つの文字列に混ざることで起きる(上)。バインド変数や引数の配列は、データを別の経路で渡す(下)
+          </figcaption>
+        </figure>
+        <ol>
+          <li>
+            外部から来る値が、<strong>何として解釈されるか</strong>(SQL・コマンド・パス・URL)を追う
+          </li>
+          <li>
+            直した後は、攻撃が防げることと<strong>正常な利用が壊れていないこと</strong>の両方を確認する
+          </li>
+        </ol>
+      </section>
+      <section>
+        <h2>01 SQLインジェクション</h2>
+        <p>
+          値が SQL の構造として解釈される。<strong>バインド変数</strong>で分離し、<code
+            >z.enum</code
+          >
+          で許可する値を絞る
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/01-sql-injection/solution/app.ts.txt</span>
+<span class="tk-k">import</span> <span class="tk-t">Database</span> <span class="tk-k">from</span> <span class="tk-s">'better-sqlite3'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+<span class="tk-k">import</span> { z } <span class="tk-k">from</span> <span class="tk-s">'zod'</span>;
+
+<span class="tk-k">const</span> querySchema = z.<span class="tk-k">object</span>({ status: z.<span class="tk-k">enum</span>([<span class="tk-s">'PENDING'</span>, <span class="tk-s">'PROCESSING'</span>, <span class="tk-s">'SUCCEEDED'</span>, <span class="tk-s">'FAILED'</span>]) }).<span class="tk-f">strict</span>();
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>(db: <span class="tk-t">Database</span>.<span class="tk-t">Database</span>) {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/requests'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-c">// 対策1: 入力を許可リスト(enum)で検証する</span>
+    <span class="tk-k">const</span> parsed = querySchema.<span class="tk-f">safeParse</span>(req.query);
+    <span class="tk-k">if</span> (!parsed.success) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid status'</span> });
+
+    <span class="tk-c">// 対策2: 値はバインド変数(?)で渡す。SQLの構造とデータを混ぜない</span>
+    <span class="tk-k">const</span> rows = db
+      .<span class="tk-f">prepare</span>(<span class="tk-s">'SELECT id, status, owner FROM requests WHERE status = ?'</span>)
+      .<span class="tk-f">all</span>(parsed.data.status);
+    <span class="tk-k">return</span> { items: rows };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/01-sql-injection/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>02 コマンドインジェクション</h2>
+        <p>
+          入力がシェルに解釈される。<strong><code>execFile</code> で引数を配列</strong
+          >にし、使える文字を限定する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/02-command-injection/solution/app.ts.txt</span>
+<span class="tk-k">import</span> { execFile } <span class="tk-k">from</span> <span class="tk-s">'node:child_process'</span>;
+<span class="tk-k">import</span> { promisify } <span class="tk-k">from</span> <span class="tk-s">'node:util'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-k">const</span> execFileAsync = <span class="tk-f">promisify</span>(execFile);
+<span class="tk-k">const</span> <span class="tk-n">REPO_NAME</span> = <span class="tk-s">/^[A-Za-z0-9._-]{1,100}$/</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>() {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/repo-info'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> { name } = req.query <span class="tk-k">as</span> { name?: <span class="tk-k">unknown</span> };
+    <span class="tk-c">// 対策1: 入力を許可リスト形式で検証する</span>
+    <span class="tk-k">if</span> (<span class="tk-k">typeof</span> name !== <span class="tk-s">'string'</span> || !<span class="tk-n">REPO_NAME</span>.<span class="tk-f">test</span>(name) || name === <span class="tk-s">'.'</span> || name === <span class="tk-s">'..'</span>) {
+      <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid name'</span> });
+    }
+    <span class="tk-c">// 対策2: シェルを介さない execFile で、引数を配列として渡す(; や &amp;&amp; は単なる文字になる)</span>
+    <span class="tk-k">const</span> { stdout } = <span class="tk-k">await</span> <span class="tk-f">execFileAsync</span>(<span class="tk-s">'echo'</span>, [<span class="tk-s">'repository:'</span>, name]);
+    <span class="tk-k">return</span> { output: stdout };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/02-command-injection/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>03 パストラバーサル</h2>
+        <p>
+          <code>..</code>
+          で外に出られる。文字を限定し、<strong>解決した後のパスが基点の内側</strong>かを確認する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/03-path-traversal/solution/app.ts.txt</span>
+<span class="tk-k">import</span> { readFileSync, realpathSync } <span class="tk-k">from</span> <span class="tk-s">'node:fs'</span>;
+<span class="tk-k">import</span> { resolve, sep } <span class="tk-k">from</span> <span class="tk-s">'node:path'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-k">const</span> <span class="tk-n">TEMPLATE_NAME</span> = <span class="tk-s">/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>(baseDir: <span class="tk-k">string</span>) {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+  <span class="tk-c">// 実体のパス(シンボリックリンクを解決したもの)で比較する</span>
+  <span class="tk-k">const</span> templatesDir = <span class="tk-f">realpathSync</span>(<span class="tk-f">resolve</span>(baseDir, <span class="tk-s">'templates'</span>));
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/templates'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> { name } = req.query <span class="tk-k">as</span> { name?: <span class="tk-k">unknown</span> };
+    <span class="tk-c">// 対策1: ファイル名として使える文字だけを許可する("/" や ".." を含む名前は拒否)</span>
+    <span class="tk-k">if</span> (<span class="tk-k">typeof</span> name !== <span class="tk-s">'string'</span> || !<span class="tk-n">TEMPLATE_NAME</span>.<span class="tk-f">test</span>(name)) {
+      <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid name'</span> });
+    }
+    <span class="tk-k">try</span> {
+      <span class="tk-c">// 対策2(多層防御): シンボリックリンクを解決した後のパスが、templatesDir の内側にあることを確認する</span>
+      <span class="tk-k">const</span> target = <span class="tk-f">realpathSync</span>(<span class="tk-f">resolve</span>(templatesDir, name));
+      <span class="tk-k">if</span> (!target.<span class="tk-f">startsWith</span>(templatesDir + sep)) {
+        <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid name'</span> });
+      }
+      <span class="tk-k">return</span> { content: <span class="tk-f">readFileSync</span>(target, <span class="tk-s">'utf8'</span>) };
+    } <span class="tk-k">catch</span> {
+      <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">404</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'not found'</span> });
+    }
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/03-path-traversal/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>04 入力値検証の不備</h2>
+        <p>
+          <code>as</code> は検査しない。<code>strict()</code> で検証し、<strong
+            >サーバーが決める項目は入力と分ける</strong
+          >
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/04-input-validation/solution/app.ts.txt</span>
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+<span class="tk-k">import</span> { z } <span class="tk-k">from</span> <span class="tk-s">'zod'</span>;
+
+<span class="tk-k">const</span> createSchema = z
+  .<span class="tk-k">object</span>({
+    name: z.<span class="tk-k">string</span>().<span class="tk-f">regex</span>(<span class="tk-s">/^[A-Za-z0-9._-]{1,100}$/</span>),
+    visibility: z.<span class="tk-k">enum</span>([<span class="tk-s">'public'</span>, <span class="tk-s">'private'</span>]),
+  })
+  .<span class="tk-f">strict</span>(); <span class="tk-c">// 想定外のフィールド(status, owner など)は拒否する</span>
+
+<span class="tk-k">const</span> listSchema = z.<span class="tk-k">object</span>({ limit: z.coerce.<span class="tk-k">number</span>().<span class="tk-f">int</span>().<span class="tk-f">min</span>(<span class="tk-n">1</span>).<span class="tk-f">max</span>(<span class="tk-n">100</span>).<span class="tk-k">default</span>(<span class="tk-n">10</span>) }).<span class="tk-f">strict</span>();
+
+<span class="tk-k">interface</span> <span class="tk-t">StoredRequest</span> {
+  id: <span class="tk-k">number</span>;
+  name: <span class="tk-k">string</span>;
+  visibility: <span class="tk-s">'public'</span> | <span class="tk-s">'private'</span>;
+  status: <span class="tk-s">'PENDING'</span>;
+  owner: <span class="tk-k">string</span>;
+}
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>() {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>({ bodyLimit: <span class="tk-n">16</span> * <span class="tk-n">1024</span> });
+  <span class="tk-k">const</span> store: <span class="tk-t">StoredRequest</span>[] = [];
+
+  app.<span class="tk-f">post</span>(<span class="tk-s">'/requests'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> parsed = createSchema.<span class="tk-f">safeParse</span>(req.body);
+    <span class="tk-k">if</span> (!parsed.success) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid body'</span> });
+    <span class="tk-c">// サーバー側で決める項目は、クライアントの入力から切り離して設定する</span>
+    <span class="tk-k">const</span> record: <span class="tk-t">StoredRequest</span> = { id: store.length + <span class="tk-n">1</span>, status: <span class="tk-s">'PENDING'</span>, owner: <span class="tk-s">'anonymous'</span>, ...parsed.data };
+    store.<span class="tk-f">push</span>(record);
+    <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">201</span>).<span class="tk-f">send</span>(record);
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/requests'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> parsed = listSchema.<span class="tk-f">safeParse</span>(req.query);
+    <span class="tk-k">if</span> (!parsed.success) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid query'</span> });
+    <span class="tk-k">return</span> { items: store.<span class="tk-f">slice</span>(<span class="tk-n">0</span>, parsed.data.limit) };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/04-input-validation/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>05 秘密のハードコード</h2>
+        <p>コードは履歴に残る。<strong>環境変数</strong>から受け取り、無ければ起動しない</p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/05-hardcoded-secret/solution/app.ts.txt</span>
+<span class="tk-k">import</span> { createHmac, timingSafeEqual } <span class="tk-k">from</span> <span class="tk-s">'node:crypto'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>(env: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">string</span> | <span class="tk-k">undefined</span>&gt; = process.env) {
+  <span class="tk-c">// 対策: 秘密は環境変数から受け取る。無ければ「起動しない」(弱い既定値で動かさない)</span>
+  <span class="tk-k">const</span> signingKey = env.<span class="tk-n">SIGNING_KEY</span>;
+  <span class="tk-k">const</span> adminPassword = env.<span class="tk-n">ADMIN_PASSWORD</span>;
+  <span class="tk-k">if</span> (!signingKey || signingKey.length &lt; <span class="tk-n">32</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'SIGNING_KEY(32文字以上)が必要です'</span>);
+  <span class="tk-k">if</span> (!adminPassword || adminPassword.length &lt; <span class="tk-n">16</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">'ADMIN_PASSWORD(16文字以上)が必要です'</span>);
+
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/token'</span>, <span class="tk-k">async</span> (req) =&gt; {
+    <span class="tk-k">const</span> { user } = req.query <span class="tk-k">as</span> { user: <span class="tk-k">string</span> };
+    <span class="tk-k">const</span> signature = <span class="tk-f">createHmac</span>(<span class="tk-s">'sha256'</span>, signingKey).<span class="tk-f">update</span>(user).<span class="tk-f">digest</span>(<span class="tk-s">'hex'</span>);
+    <span class="tk-k">return</span> { token: <span class="tk-s">`${user}.${signature}`</span> };
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/admin'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> { password } = req.query <span class="tk-k">as</span> { password?: <span class="tk-k">string</span> };
+    <span class="tk-c">// 対策: 比較は一定時間で行う(タイミング攻撃対策)</span>
+    <span class="tk-k">const</span> a = <span class="tk-t">Buffer</span>.<span class="tk-k">from</span>(password ?? <span class="tk-s">''</span>);
+    <span class="tk-k">const</span> b = <span class="tk-t">Buffer</span>.<span class="tk-k">from</span>(adminPassword);
+    <span class="tk-k">if</span> (a.length !== b.length || !<span class="tk-f">timingSafeEqual</span>(a, b)) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">401</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'unauthorized'</span> });
+    <span class="tk-k">return</span> { ok: <span class="tk-k">true</span> };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/05-hardcoded-secret/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>06 エラー情報の公開</h2>
+        <p>内部情報が攻撃の手がかりになる。<strong>定型文と ID</strong> を返し、詳細はログへ</p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/06-error-disclosure/solution/app.ts.txt</span>
+<span class="tk-k">import</span> { randomUUID } <span class="tk-k">from</span> <span class="tk-s">'node:crypto'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Database</span> <span class="tk-k">from</span> <span class="tk-s">'better-sqlite3'</span>;
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>(db: <span class="tk-t">Database</span>.<span class="tk-t">Database</span>, log: (entry: <span class="tk-k">object</span>) =&gt; <span class="tk-k">void</span> = () =&gt; {}) {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/requests/:id'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> { id } = req.params <span class="tk-k">as</span> { id: <span class="tk-k">string</span> };
+    <span class="tk-k">try</span> {
+      <span class="tk-k">const</span> row = db.<span class="tk-f">prepare</span>(<span class="tk-s">'SELECT id, status FROM requests WHERE id = ?'</span>).<span class="tk-f">get</span>(id);
+      <span class="tk-k">if</span> (!row) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">404</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'not found'</span> });
+      <span class="tk-k">return</span> row;
+    } <span class="tk-k">catch</span> (error) {
+      <span class="tk-c">// 対策: 詳細は内部ログにだけ残し、利用者には汎用メッセージと問い合わせ用IDだけを返す</span>
+      <span class="tk-k">const</span> errorId = <span class="tk-f">randomUUID</span>();
+      <span class="tk-f">log</span>({ errorId, error });
+      <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">500</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'internal error'</span>, errorId });
+    }
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は <code>security-labs/06-error-disclosure/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>07 認可の欠如</h2>
+        <p>
+          クライアントの申告を信じている。<strong>サーバー側のデータ</strong>で、全部の操作を確認する
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/07-broken-access-control/solution/app.ts.txt</span>
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+<span class="tk-k">import</span> <span class="tk-k">type</span> { <span class="tk-t">FastifyReply</span>, <span class="tk-t">FastifyRequest</span> } <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-k">interface</span> <span class="tk-t">Item</span> {
+  id: <span class="tk-k">number</span>;
+  owner: <span class="tk-k">string</span>;
+  name: <span class="tk-k">string</span>;
+}
+
+<span class="tk-c">/** ユーザーと役割は「サーバー側」で管理する。クライアントが送る値を信用しない。 */</span>
+<span class="tk-k">const</span> <span class="tk-n">USERS</span>: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, { role: <span class="tk-s">'user'</span> | <span class="tk-s">'admin'</span> }&gt; = {
+  alice: { role: <span class="tk-s">'user'</span> },
+  bob: { role: <span class="tk-s">'user'</span> },
+  root: { role: <span class="tk-s">'admin'</span> },
+};
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>() {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+  <span class="tk-k">const</span> items: <span class="tk-t">Item</span>[] = [];
+
+  <span class="tk-c">// 認証: x-user が既知のユーザーであること(学習用の簡易認証)</span>
+  <span class="tk-k">function</span> <span class="tk-f">authenticate</span>(req: <span class="tk-t">FastifyRequest</span>, reply: <span class="tk-t">FastifyReply</span>) {
+    <span class="tk-k">const</span> name = req.headers[<span class="tk-s">'x-user'</span>];
+    <span class="tk-k">const</span> user = <span class="tk-k">typeof</span> name === <span class="tk-s">'string'</span> ? <span class="tk-n">USERS</span>[name] : <span class="tk-k">undefined</span>;
+    <span class="tk-k">if</span> (<span class="tk-k">typeof</span> name !== <span class="tk-s">'string'</span> || !user) {
+      <span class="tk-k">void</span> reply.<span class="tk-f">status</span>(<span class="tk-n">401</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'unauthorized'</span> });
+      <span class="tk-k">return</span> <span class="tk-k">null</span>;
+    }
+    <span class="tk-k">return</span> { name, role: user.role };
+  }
+
+  <span class="tk-c">// 認可: 持ち主か管理者のみ。他人のものは「存在しない」ことにする(存在の有無も隠す)</span>
+  <span class="tk-k">function</span> <span class="tk-f">findAuthorized</span>(id: <span class="tk-k">string</span>, user: { name: <span class="tk-k">string</span>; role: <span class="tk-k">string</span> }) {
+    <span class="tk-k">const</span> item = items.<span class="tk-f">find</span>((i) =&gt; i.id === <span class="tk-t">Number</span>(id));
+    <span class="tk-k">return</span> item &amp;&amp; (item.owner === user.name || user.role === <span class="tk-s">'admin'</span>) ? item : <span class="tk-k">undefined</span>;
+  }
+
+  app.<span class="tk-f">post</span>(<span class="tk-s">'/items'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> user = <span class="tk-f">authenticate</span>(req, reply);
+    <span class="tk-k">if</span> (!user) <span class="tk-k">return</span>;
+    <span class="tk-k">const</span> { name } = req.body <span class="tk-k">as</span> { name: <span class="tk-k">string</span> };
+    <span class="tk-k">const</span> item = { id: items.length + <span class="tk-n">1</span>, owner: user.name, name };
+    items.<span class="tk-f">push</span>(item);
+    <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">201</span>).<span class="tk-f">send</span>(item);
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/items/:id'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> user = <span class="tk-f">authenticate</span>(req, reply);
+    <span class="tk-k">if</span> (!user) <span class="tk-k">return</span>;
+    <span class="tk-k">const</span> item = <span class="tk-f">findAuthorized</span>((req.params <span class="tk-k">as</span> { id: <span class="tk-k">string</span> }).id, user);
+    <span class="tk-k">return</span> item ?? reply.<span class="tk-f">status</span>(<span class="tk-n">404</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'not found'</span> });
+  });
+
+  app.<span class="tk-k">delete</span>(<span class="tk-s">'/items/:id'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> user = <span class="tk-f">authenticate</span>(req, reply);
+    <span class="tk-k">if</span> (!user) <span class="tk-k">return</span>;
+    <span class="tk-k">const</span> item = <span class="tk-f">findAuthorized</span>((req.params <span class="tk-k">as</span> { id: <span class="tk-k">string</span> }).id, user);
+    <span class="tk-k">if</span> (!item) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">404</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'not found'</span> });
+    items.<span class="tk-f">splice</span>(items.<span class="tk-f">indexOf</span>(item), <span class="tk-n">1</span>);
+    <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">204</span>).<span class="tk-f">send</span>();
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/admin/stats'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> user = <span class="tk-f">authenticate</span>(req, reply);
+    <span class="tk-k">if</span> (!user) <span class="tk-k">return</span>;
+    <span class="tk-k">if</span> (user.role !== <span class="tk-s">'admin'</span>) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">403</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'forbidden'</span> });
+    <span class="tk-k">return</span> { count: items.length };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>
+          脆弱版・攻撃の例・検出の限界は
+          <code>security-labs/07-broken-access-control/README.md</code>。
+        </p>
+      </section>
+      <section>
+        <h2>08 SSRF</h2>
+        <p>
+          サーバーが指定先に通信してしまう。<strong>許可リスト</strong>(完全一致)・リダイレクト拒否・タイムアウト
+        </p>
+        <details>
+          <summary>コードを見る(答え): 修正版</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ security-labs/08-ssrf/solution/app.ts.txt</span>
+<span class="tk-k">import</span> <span class="tk-t">Fastify</span> <span class="tk-k">from</span> <span class="tk-s">'fastify'</span>;
+
+<span class="tk-c">/** 取得を許可するホスト(許可リスト)。拒否リストは抜け漏れが出やすいので使わない。 */</span>
+<span class="tk-k">const</span> <span class="tk-n">ALLOWED_HOSTS</span> = <span class="tk-k">new</span> <span class="tk-t">Set</span>([<span class="tk-s">'avatars.githubusercontent.com'</span>]);
+
+<span class="tk-k">function</span> <span class="tk-f">parseAllowedUrl</span>(raw: <span class="tk-k">unknown</span>): <span class="tk-n">URL</span> | <span class="tk-k">null</span> {
+  <span class="tk-k">if</span> (<span class="tk-k">typeof</span> raw !== <span class="tk-s">'string'</span> || raw.length &gt; <span class="tk-n">2048</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>;
+  <span class="tk-k">let</span> url: <span class="tk-n">URL</span>;
+  <span class="tk-k">try</span> {
+    url = <span class="tk-k">new</span> <span class="tk-n">URL</span>(raw);
+  } <span class="tk-k">catch</span> {
+    <span class="tk-k">return</span> <span class="tk-k">null</span>;
+  }
+  <span class="tk-k">if</span> (url.protocol !== <span class="tk-s">'https:'</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>; <span class="tk-c">// http / file / ftp などを拒否</span>
+  <span class="tk-k">if</span> (url.username || url.password) <span class="tk-k">return</span> <span class="tk-k">null</span>; <span class="tk-c">// https://許可ホスト@evil.example のような細工を拒否</span>
+  <span class="tk-k">if</span> (url.port !== <span class="tk-s">''</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>; <span class="tk-c">// 想定外のポートを拒否</span>
+  <span class="tk-k">if</span> (!<span class="tk-n">ALLOWED_HOSTS</span>.<span class="tk-f">has</span>(url.hostname)) <span class="tk-k">return</span> <span class="tk-k">null</span>; <span class="tk-c">// ホスト名は完全一致(前方一致・部分一致は不可)</span>
+  <span class="tk-k">return</span> url;
+}
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildLabApp</span>() {
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>();
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/avatar'</span>, <span class="tk-k">async</span> (req, reply) =&gt; {
+    <span class="tk-k">const</span> url = <span class="tk-f">parseAllowedUrl</span>((req.query <span class="tk-k">as</span> { url?: <span class="tk-k">unknown</span> }).url);
+    <span class="tk-k">if</span> (!url) <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(<span class="tk-n">400</span>).<span class="tk-f">send</span>({ error: <span class="tk-s">'invalid url'</span> });
+
+    <span class="tk-c">// redirect: 'error' … リダイレクトで許可リスト外に誘導されるのを防ぐ</span>
+    <span class="tk-c">// signal … 応答しない相手でも、いつまでも待たない</span>
+    <span class="tk-k">const</span> res = <span class="tk-k">await</span> <span class="tk-f">fetch</span>(url, { redirect: <span class="tk-s">'error'</span>, signal: <span class="tk-t">AbortSignal</span>.<span class="tk-f">timeout</span>(<span class="tk-n">5000</span>) });
+    <span class="tk-k">const</span> body = <span class="tk-k">await</span> res.<span class="tk-f">text</span>();
+    <span class="tk-k">return</span> { status: res.status, bytes: body.length };
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <p>脆弱版・攻撃の例・検出の限界は <code>security-labs/08-ssrf/README.md</code>。</p>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>危険な文字を禁止する(拒否リスト)</td>
+                <td>別の表記ですり抜けられる</td>
+              </tr>
+              <tr>
+                <td>CodeQL が何も出さないので安全と考える</td>
+                <td>認可の欠如などは検出されない(このリポジトリの実測でも未検出)</td>
+              </tr>
+              <tr>
+                <td><code>exercise/*</code> ブランチを <code>main</code> にマージする</td>
+                <td>脆弱なコードが混ざる(CI が失敗する)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run lab:test -- 01
+npm run exercise -- 11</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>検出できた4つと、できなかった4つの違いは?</li>
+          <li>認証と認可の違いは?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="10-idempotency.html">← 課題10</a><a href="index.html">解説の一覧</a
+        ><a href="12-ci-cd.html">課題12 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

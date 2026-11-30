@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題05の解説: API設計(Fastify)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="04-validation.html">← 課題04</a><a href="index.html">解説の一覧</a
+        ><a href="06-dependency-injection.html">課題06 →</a>
+      </nav>
+      <h1>課題05の解説: API設計(Fastify)</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/05-api-design.md</code></p>
+      <p>
+        HTTP層の仕事は「<strong>受け取る → 検証する → サービスを呼ぶ → 返す</strong
+        >」だけです。先にエラーの出口を1か所に作ります。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/errors.ts"
+                    ><code>reference/src/http/errors.ts</code></a
+                  >
+                </td>
+                <td>例外を HTTP のエラー応答に変換する</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/app.ts"
+                    ><code>reference/src/http/app.ts</code></a
+                  >
+                </td>
+                <td>
+                  ルート定義。<code>resolveCorrelationId</code> と
+                  <code>parseIdempotencyKey</code> は用意済み
+                </td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/errors/catalog.ts"
+                    ><code>reference/src/errors/catalog.ts</code></a
+                  >
+                </td>
+                <td>エラーコードごとのステータスと文面</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/errors/app-error.ts"
+                    ><code>reference/src/errors/app-error.ts</code></a
+                  >
+                </td>
+                <td>想定しているエラー <code>AppError</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/resource.ts"
+                    ><code>reference/src/http/resource.ts</code></a
+                  >
+                </td>
+                <td>応答の形 <code>toRequestResource</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/openapi.ts"
+                    ><code>reference/src/http/openapi.ts</code></a
+                  >
+                </td>
+                <td><code>/openapi.json</code> の中身</td>
+                <td>用意済み</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題04のスキーマ</li>
+          <li>
+            <strong>この成果を使う場所</strong>: 呼び出し先の <code>service</code> は課題06(<code
+              >get</code
+            >
+            / <code>list</code>)と課題10(<code>submit</code>)で実装する
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li><code>sendError</code></li>
+          <li>
+            <code>toFieldIssues</code> / <code>parseWith</code> / <code>coerceErrorCode</code>
+          </li>
+          <li><code>handleError</code></li>
+          <li><code>buildApp</code> の設定・フック・ハンドラ</li>
+          <li>ルートを1本ずつ</li>
+        </ol>
+      </section>
+      <section>
+        <h2>エラーの出口: sendError と parseWith</h2>
+        <h3>考え方</h3>
+        <p>
+          呼び出し側は<strong>エラーコードを選ぶだけ</strong>にします。ステータスと文面はカタログから引くので、食い違いが起きません。
+        </p>
+        <details>
+          <summary>
+            コードを見る(答え): sendError / toFieldIssues / parseWith / coerceErrorCode
+          </summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/http/errors.ts(23行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">sendError</span>(
+  request: <span class="tk-t">FastifyRequest</span>,
+  reply: <span class="tk-t">FastifyReply</span>,
+  code: <span class="tk-t">ErrorCode</span>,
+  extra: {
+    requestId?: <span class="tk-k">string</span> | <span class="tk-k">undefined</span>;
+    issues?: <span class="tk-k">readonly</span> <span class="tk-t">FieldIssue</span>[] | <span class="tk-k">undefined</span>;
+    retryAfterSeconds?: <span class="tk-k">number</span> | <span class="tk-k">undefined</span>;
+  } = {},
+): <span class="tk-t">FastifyReply</span> {
+  <span class="tk-k">const</span> def = <span class="tk-n">ERROR_CATALOG</span>[code];
+  <span class="tk-k">if</span> (extra.retryAfterSeconds !== <span class="tk-k">undefined</span>)
+    reply.<span class="tk-f">header</span>(<span class="tk-s">'retry-after'</span>, <span class="tk-t">String</span>(extra.retryAfterSeconds));
+  <span class="tk-k">const</span> body: <span class="tk-t">ErrorBody</span> = {
+    error: {
+      code,
+      message: def.message,
+      correlationId: request.id,
+      ...(extra.requestId === <span class="tk-k">undefined</span> ? {} : { requestId: extra.requestId }),
+      ...(extra.issues === <span class="tk-k">undefined</span> ? {} : { details: extra.issues }),
+    },
+  };
+  <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(def.status).<span class="tk-f">send</span>(body);
+}
+
+<span class="tk-c">// ▼ reference/src/http/errors.ts(48行目〜)</span>
+<span class="tk-c">/** ZodErrorを、入力値を含まない FieldIssue の配列にする。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">toFieldIssues</span>(error: <span class="tk-t">ZodError</span>): <span class="tk-t">FieldIssue</span>[] {
+  <span class="tk-k">return</span> error.issues.<span class="tk-f">map</span>((i) =&gt; ({ path: i.path.<span class="tk-f">join</span>(<span class="tk-s">'.'</span>) || <span class="tk-s">'(root)'</span>, message: i.message }));
+}
+
+<span class="tk-c">// ▼ reference/src/http/errors.ts(53行目〜)</span>
+<span class="tk-c">/** スキーマで検証する。失敗したら VALIDATION_ERROR(400) の AppError を投げる。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">parseWith</span>&lt;<span class="tk-t">T</span>&gt;(schema: <span class="tk-t">ZodType</span>&lt;<span class="tk-t">T</span>&gt;, value: <span class="tk-k">unknown</span>): <span class="tk-t">T</span> {
+  <span class="tk-k">const</span> result = schema.<span class="tk-f">safeParse</span>(value);
+  <span class="tk-k">if</span> (!result.success)
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'VALIDATION_ERROR'</span>, { issues: <span class="tk-f">toFieldIssues</span>(result.error) });
+  <span class="tk-k">return</span> result.data;
+}
+
+<span class="tk-c">// ▼ reference/src/http/errors.ts(94行目〜)</span>
+<span class="tk-c">/** 保存済みの失敗(FAILED)のコードをHTTPレスポンスにするときに使う。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">coerceErrorCode</span>(code: <span class="tk-k">string</span>): <span class="tk-t">ErrorCode</span> {
+  <span class="tk-k">return</span> <span class="tk-f">isErrorCode</span>(code) ? code : <span class="tk-s">'INTERNAL_ERROR'</span>;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>...(x === undefined ? {} : { x })</code> は「値があるときだけキーを足す」書き方
+          </li>
+          <li>
+            <code>toFieldIssues</code> は <code>path</code> と
+            <code>message</code> だけを返し、入力値を返さない
+          </li>
+          <li>
+            <code>parseWith&lt;T&gt;(schema: ZodType&lt;T&gt;)</code>
+            はジェネリクス。戻り値の型がスキーマから決まる
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>handleError</h2>
+        <h3>考え方</h3>
+        <p>
+          例外を「<strong>分かっているもの → 分からないもの</strong
+          >」の順に判定します。最後は必ず汎用の 500 です。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="9 8 538 289"
+            style="max-width: 538px"
+            role="img"
+            aria-label="分かっているものから順に判定する。最後は必ず汎用の 500"
+          >
+            <defs>
+              <marker
+                id="ah14"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="189" y1="259" x2="339" y2="259" marker-end="url(#ah14)" />
+            <line class="e" x1="110" y1="217" x2="110" y2="236" marker-end="url(#ah14)" />
+            <line class="e" x1="205" y1="185" x2="339" y2="185" marker-end="url(#ah14)" />
+            <line class="e" x1="110" y1="134" x2="110" y2="153" marker-end="url(#ah14)" />
+            <line class="e" x1="189" y1="111" x2="295" y2="111" marker-end="url(#ah14)" />
+            <line class="e" x1="110" y1="60" x2="110" y2="88" marker-end="url(#ah14)" />
+            <line class="e" x1="189" y1="37" x2="339" y2="37" marker-end="url(#ah14)" />
+            <rect class="node" x="35" y="18" width="150" height="38" rx="8" />
+            <text x="110" y="37" class="" text-anchor="middle" dominant-baseline="central">
+              AppError?
+            </text>
+            <rect class="node" x="35" y="92" width="150" height="38" rx="8" />
+            <text x="110" y="111" class="" text-anchor="middle" dominant-baseline="central">
+              ZodError?
+            </text>
+            <rect class="node" x="19" y="157" width="182" height="56" rx="8" />
+            <text x="110" y="176" class="" text-anchor="middle" dominant-baseline="central">
+              statusCode が 4xx?
+            </text>
+            <text x="110" y="194" class="" text-anchor="middle" dominant-baseline="central">
+              (Fastify 自身のエラー)
+            </text>
+            <rect class="node bad" x="35" y="240" width="150" height="38" rx="8" />
+            <text x="110" y="259" class="" text-anchor="middle" dominant-baseline="central">
+              それ以外(想定外)
+            </text>
+            <rect class="node ok" x="343" y="18" width="150" height="38" rx="8" />
+            <text x="418" y="37" class="" text-anchor="middle" dominant-baseline="central">
+              その code で返す
+            </text>
+            <rect class="node ok" x="299" y="92" width="238" height="38" rx="8" />
+            <text x="418" y="111" class="" text-anchor="middle" dominant-baseline="central">
+              VALIDATION_ERROR + details
+            </text>
+            <rect class="node ok" x="343" y="166" width="150" height="38" rx="8" />
+            <text x="418" y="185" class="" text-anchor="middle" dominant-baseline="central">
+              415 / 413 / 400
+            </text>
+            <rect class="node bad" x="343" y="231" width="150" height="56" rx="8" />
+            <text x="418" y="250" class="" text-anchor="middle" dominant-baseline="central">
+              INTERNAL_ERROR
+            </text>
+            <text x="418" y="268" class="" text-anchor="middle" dominant-baseline="central">
+              詳細はログにだけ
+            </text>
+            <text x="264" y="26" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="118" y="74" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="242" y="100" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="118" y="144" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+            <text x="272" y="174" class="el" text-anchor="middle" dominant-baseline="central">
+              はい
+            </text>
+            <text x="118" y="226" class="el" text-anchor="start" dominant-baseline="central">
+              いいえ
+            </text>
+          </svg>
+          <figcaption>分かっているものから順に判定する。最後は必ず汎用の 500</figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): handleError</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/http/errors.ts(61行目〜)</span>
+<span class="tk-c">/** すべての例外を、利用者に返してよい形に変換する(エラーハンドラから呼ぶ)。 */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">handleError</span>(
+  error: <span class="tk-k">unknown</span>,
+  request: <span class="tk-t">FastifyRequest</span>,
+  reply: <span class="tk-t">FastifyReply</span>,
+): <span class="tk-t">FastifyReply</span> {
+  <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">AppError</span>) {
+    <span class="tk-k">if</span> (error.httpStatus &gt;= <span class="tk-n">500</span>) request.log.<span class="tk-f">error</span>({ err: error }, <span class="tk-s">'アプリケーションエラー'</span>);
+    <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, error.code, {
+      requestId: error.options.requestId,
+      issues: error.options.issues,
+      retryAfterSeconds: error.options.retryAfterSeconds,
+    });
+  }
+  <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">ZodError</span>) {
+    <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'VALIDATION_ERROR'</span>, { issues: <span class="tk-f">toFieldIssues</span>(error) });
+  }
+
+  <span class="tk-c">// Fastify自身が出す4xx(JSONの構文エラー、Content-Type違い、ボディ過大など)</span>
+  <span class="tk-k">const</span> statusCode = (error <span class="tk-k">as</span> { statusCode?: <span class="tk-k">unknown</span> }).statusCode;
+  <span class="tk-k">if</span> (<span class="tk-k">typeof</span> statusCode === <span class="tk-s">'number'</span> &amp;&amp; statusCode &gt;= <span class="tk-n">400</span> &amp;&amp; statusCode &lt; <span class="tk-n">500</span>) {
+    <span class="tk-k">if</span> (statusCode === <span class="tk-n">415</span>) <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'UNSUPPORTED_MEDIA_TYPE'</span>);
+    <span class="tk-k">if</span> (statusCode === <span class="tk-n">413</span>) <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'PAYLOAD_TOO_LARGE'</span>);
+    <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'VALIDATION_ERROR'</span>, {
+      issues: [{ path: <span class="tk-s">'(body)'</span>, message: <span class="tk-s">'リクエストボディを解釈できません'</span> }],
+    });
+  }
+
+  <span class="tk-c">// 想定外の例外: 詳細はログにだけ出し、利用者には汎用メッセージを返す</span>
+  request.log.<span class="tk-f">error</span>({ err: error }, <span class="tk-s">'想定外のエラー'</span>);
+  <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'INTERNAL_ERROR'</span>);
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>error</code> は <code>unknown</code>。<code>instanceof</code> で絞り込んでから使う
+          </li>
+          <li>想定外の例外は、詳細をログに出し、利用者には何も伝えない</li>
+          <li>Fastify 自身の 4xx(壊れた JSON など)も同じエラー形式にそろえる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>buildApp とルート</h2>
+        <h3>考え方</h3>
+        <p>
+          ハンドラの中で
+          <code>try/catch</code>
+          を書きません。投げればエラーハンドラが処理します。ハンドラは上から読むと手順になる形にします。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="30 5 632 205"
+            style="max-width: 632px"
+            role="img"
+            aria-label="ハンドラは `try/catch` を書かない。投げた例外は1か所(`handleError`)で応答に変わる。`onSend` フックが、どちらの応答にも共通ヘッダを付ける"
+          >
+            <defs>
+              <marker
+                id="ah13"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="424" y1="172" x2="496" y2="172" marker-end="url(#ah13)" />
+            <line class="e dash" x1="345" y1="75" x2="345" y2="140" marker-end="url(#ah13)" />
+            <line class="e" x1="436" y1="43" x2="494" y2="43" marker-end="url(#ah13)" />
+            <line class="e" x1="194" y1="43" x2="254" y2="43" marker-end="url(#ah13)" />
+            <rect class="node" x="40" y="24" width="150" height="38" rx="8" />
+            <text x="115" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              リクエスト
+            </text>
+            <rect class="node key" x="258" y="15" width="175" height="56" rx="8" />
+            <text x="345" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              ハンドラ
+            </text>
+            <text x="345" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              検証 → service → 変換
+            </text>
+            <rect class="node ok" x="498" y="15" width="153" height="56" rx="8" />
+            <text x="575" y="34" class="" text-anchor="middle" dominant-baseline="central">
+              201 / 200
+            </text>
+            <text x="575" y="52" class="" text-anchor="middle" dominant-baseline="central">
+              toRequestResource
+            </text>
+            <rect class="node" x="270" y="144" width="150" height="56" rx="8" />
+            <text x="345" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              setErrorHandler
+            </text>
+            <text x="345" y="181" class="" text-anchor="middle" dominant-baseline="central">
+              handleError
+            </text>
+            <rect class="node bad" x="500" y="144" width="150" height="56" rx="8" />
+            <text x="575" y="163" class="" text-anchor="middle" dominant-baseline="central">
+              sendError
+            </text>
+            <text x="575" y="181" class="" text-anchor="middle" dominant-baseline="central">
+              共通のエラー形式
+            </text>
+            <text x="465" y="32" class="el" text-anchor="middle" dominant-baseline="central">
+              成功
+            </text>
+            <text x="353" y="108" class="el" text-anchor="start" dominant-baseline="central">
+              例外を投げる
+            </text>
+          </svg>
+          <figcaption>
+            ハンドラは
+            <code>try/catch</code>
+            を書かない。投げた例外は1か所(<code>handleError</code>)で応答に変わる。<code
+              >onSend</code
+            >
+            フックが、どちらの応答にも共通ヘッダを付ける
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): buildApp</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/http/app.ts(42行目〜)</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildApp</span>(deps: <span class="tk-t">AppDeps</span>): <span class="tk-t">FastifyInstance</span> {
+  <span class="tk-k">const</span> { service } = deps;
+  <span class="tk-k">const</span> app = <span class="tk-t">Fastify</span>({
+    loggerInstance: deps.logger,
+    genReqId: resolveCorrelationId,
+    logController: <span class="tk-k">new</span> <span class="tk-t">LogController</span>({ requestIdLogLabel: <span class="tk-s">'correlationId'</span> }),
+    bodyLimit: <span class="tk-n">16</span> * <span class="tk-n">1024</span>,
+  });
+
+  app.<span class="tk-f">addHook</span>(<span class="tk-s">'onSend'</span>, <span class="tk-k">async</span> (request, reply) =&gt; {
+    reply.<span class="tk-f">header</span>(<span class="tk-s">'x-correlation-id'</span>, request.id);
+    reply.<span class="tk-f">header</span>(<span class="tk-s">'x-content-type-options'</span>, <span class="tk-s">'nosniff'</span>);
+    reply.<span class="tk-f">header</span>(<span class="tk-s">'cache-control'</span>, <span class="tk-s">'no-store'</span>);
+  });
+  app.<span class="tk-f">setErrorHandler</span>((error, request, reply) =&gt; <span class="tk-f">handleError</span>(error, request, reply));
+  app.<span class="tk-f">setNotFoundHandler</span>((request, reply) =&gt; <span class="tk-f">sendError</span>(request, reply, <span class="tk-s">'NOT_FOUND'</span>));
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/healthz'</span>, <span class="tk-k">async</span> () =&gt; ({ status: <span class="tk-s">'ok'</span> }));
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/openapi.json'</span>, <span class="tk-k">async</span> () =&gt; <span class="tk-f">buildOpenApiDocument</span>());
+
+  app.<span class="tk-f">post</span>(<span class="tk-s">'/v1/repository-requests'</span>, <span class="tk-k">async</span> (request, reply) =&gt; {
+    <span class="tk-k">const</span> idempotencyKey = <span class="tk-f">parseIdempotencyKey</span>(request);
+    <span class="tk-k">const</span> body = <span class="tk-f">parseWith</span>(createRepositoryBodySchema, request.body);
+    <span class="tk-k">const</span> { request: result, replayed } = <span class="tk-k">await</span> service.<span class="tk-f">submit</span>({
+      spec: <span class="tk-f">toRepositorySpec</span>(body),
+      idempotencyKey,
+    });
+
+    <span class="tk-k">if</span> (replayed) reply.<span class="tk-f">header</span>(<span class="tk-s">'idempotent-replayed'</span>, <span class="tk-s">'true'</span>);
+    <span class="tk-k">if</span> (result.status === <span class="tk-s">'FAILED'</span>) {
+      <span class="tk-k">return</span> <span class="tk-f">sendError</span>(request, reply, <span class="tk-f">coerceErrorCode</span>(result.error.code), {
+        requestId: result.id,
+      });
+    }
+    reply.<span class="tk-f">header</span>(<span class="tk-s">'location'</span>, <span class="tk-s">`/v1/repository-requests/${result.id}`</span>);
+    <span class="tk-k">return</span> reply.<span class="tk-f">status</span>(replayed ? <span class="tk-n">200</span> : <span class="tk-n">201</span>).<span class="tk-f">send</span>(<span class="tk-f">toRequestResource</span>(result));
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/v1/repository-requests'</span>, <span class="tk-k">async</span> (request) =&gt; {
+    <span class="tk-k">const</span> query = <span class="tk-f">parseWith</span>(listQuerySchema, request.query);
+    <span class="tk-k">const</span> page = <span class="tk-k">await</span> service.<span class="tk-f">list</span>(query);
+    <span class="tk-k">return</span> {
+      items: page.items.<span class="tk-f">map</span>(toRequestResource),
+      total: page.total,
+      limit: page.limit,
+      offset: page.offset,
+    };
+  });
+
+  app.<span class="tk-f">get</span>(<span class="tk-s">'/v1/repository-requests/:id'</span>, <span class="tk-k">async</span> (request) =&gt; {
+    <span class="tk-k">const</span> { id } = <span class="tk-f">parseWith</span>(requestIdParamSchema, request.params);
+    <span class="tk-k">return</span> <span class="tk-f">toRequestResource</span>(<span class="tk-k">await</span> service.<span class="tk-f">get</span>(id));
+  });
+
+  <span class="tk-k">return</span> app;
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li><code>service</code> は引数で受け取る。テストではスタブに差し替えられる</li>
+          <li>
+            <code>FAILED</code>
+            は例外ではなく「保存された結果」なので、ハンドラで分岐してエラー形式で返す
+          </li>
+          <li>新規は 201、再送は 200 と <code>idempotent-replayed</code> ヘッダ</li>
+          <li>
+            返すのは <code>toRequestResource</code> を通した値。内部の項目(<code
+              >idempotencyKey</code
+            >
+            など)を出さない
+          </li>
+          <li><code>onSend</code> フックで共通ヘッダを付けると、エラー応答にも漏れなく付く</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>reply.send(error)</code> や <code>error.message</code> をそのまま返す</td>
+                <td>内部の情報が漏れる</td>
+              </tr>
+              <tr>
+                <td>ハンドラごとに <code>try/catch</code></td>
+                <td>形式がばらつき、書き忘れが出る</td>
+              </tr>
+              <tr>
+                <td>保存した要求をそのまま返す</td>
+                <td><code>requestHash</code> などが公開される</td>
+              </tr>
+              <tr>
+                <td>受け取った <code>X-Correlation-Id</code> を無条件に使う</td>
+                <td>ログに任意の文字列を混ぜられる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run exercise -- 05</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>GitHub の認証エラーを、なぜ 401 ではなく 502 で返す?</li>
+          <li>ビジネス判断をハンドラに書くと何が困る?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="04-validation.html">← 課題04</a><a href="index.html">解説の一覧</a
+        ><a href="06-dependency-injection.html">課題06 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

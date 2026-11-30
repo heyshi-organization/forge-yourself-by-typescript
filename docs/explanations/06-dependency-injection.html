@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課題06の解説: 依存性の注入(DI)とサービス層</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="05-api-design.html">← 課題05</a><a href="index.html">解説の一覧</a
+        ><a href="07-testing.html">課題07 →</a>
+      </nav>
+      <h1>課題06の解説: 依存性の注入(DI)とサービス層</h1>
+      <p class="warn">
+        <strong>答えを含む解説です。</strong
+        >先に課題文を読んで、自分で書いてから開いてください。コードは折りたたんであるので、「考え方」だけを読んで戻ることもできます。
+      </p>
+      <p>課題文: <code>docs/exercises/06-dependency-injection.md</code></p>
+      <p>
+        サービスは「保存先」と「GitHub」を<strong>インターフェース越し</strong>にしか知りません。具体的なクラスを
+        <code>new</code> するのは1か所だけです。
+      </p>
+      <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/request-repository.ts"
+                    ><code>reference/src/db/request-repository.ts</code></a
+                  >
+                </td>
+                <td>保存先のインターフェース。<strong>先に読む</strong></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/in-memory-request-repository.ts"
+                    ><code>reference/src/db/in-memory-request-repository.ts</code></a
+                  >
+                </td>
+                <td>インメモリの実装</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/types.ts"
+                    ><code>reference/src/provisioning/types.ts</code></a
+                  >
+                </td>
+                <td>GitHub 側の処理のインターフェース</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/services/provisioning-service.ts"
+                    ><code>reference/src/services/provisioning-service.ts</code></a
+                  >
+                </td>
+                <td><code>get</code> / <code>list</code> / <code>process</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/composition.ts"
+                    ><code>reference/src/composition.ts</code></a
+                  >
+                </td>
+                <td>依存を組み立てる</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/clock.ts"
+                    ><code>reference/src/shared/clock.ts</code></a
+                  >
+                </td>
+                <td>時計の注入</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/ids.ts"
+                    ><code>reference/src/shared/ids.ts</code></a
+                  >
+                </td>
+                <td>ID 生成の注入</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/logging/logger.ts"
+                    ><code>reference/src/logging/logger.ts</code></a
+                  >
+                </td>
+                <td>ロガー。出力前に秘密を伏せる</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/main.ts"
+                    ><code>reference/src/main.ts</code></a
+                  >
+                </td>
+                <td>起動時に <code>buildContainer</code> を呼ぶ</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題01の状態遷移、課題02の <code>Result</code> と
+            <code>Page</code>
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>:
+            インターフェースの実装は課題08・09。結果の保存(<code>finalize</code>)は課題10でも使う
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>進める順番</h2>
+        <ol>
+          <li>インターフェース <code>RequestRepository</code> のコメントを読む</li>
+          <li>インメモリ実装</li>
+          <li><code>get</code> / <code>list</code> / <code>process</code></li>
+          <li><code>buildContainer</code></li>
+        </ol>
+      </section>
+      <section>
+        <h2>InMemoryRequestRepository</h2>
+        <h3>考え方</h3>
+        <p>
+          インターフェースのコメントが仕様書です。大事なのは <code>createOrGet</code> と
+          <code>transition</code>
+          が「<strong>確認と更新を、途中で割り込まれずに行う</strong>」こと。
+        </p>
+        <figure class="dg">
+          <svg
+            viewBox="0 0 810 308"
+            style="max-width: 810px"
+            role="img"
+            aria-label="「確認」と「更新」を1つの操作にする(compare-and-set)。同時に来ても、実行権を取れるのは1つだけ"
+          >
+            <defs>
+              <marker
+                id="ah15"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="life" x1="135" y1="44" x2="135" y2="300" />
+            <rect class="node key" x="70" y="8" width="130" height="36" rx="8" />
+            <text x="135" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理A
+            </text>
+            <line class="life" x1="405" y1="44" x2="405" y2="300" />
+            <rect class="node key" x="340" y="8" width="130" height="36" rx="8" />
+            <text x="405" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              リポジトリ
+            </text>
+            <line class="life" x1="675" y1="44" x2="675" y2="300" />
+            <rect class="node key" x="610" y="8" width="130" height="36" rx="8" />
+            <text x="675" y="26" class="" text-anchor="middle" dominant-baseline="central">
+              処理B
+            </text>
+            <line class="e" x1="139" y1="72" x2="399" y2="72" marker-end="url(#ah15)" />
+            <text x="270" y="61" class="el" text-anchor="middle" dominant-baseline="central">
+              transition(id, 'PENDING', …)
+            </text>
+            <line class="e ok" x1="401" y1="118" x2="141" y2="118" marker-end="url(#ah15)" />
+            <text x="270" y="107" class="el" text-anchor="middle" dominant-baseline="central">
+              PROCESSING にして返す
+            </text>
+            <line class="e" x1="671" y1="164" x2="411" y2="164" marker-end="url(#ah15)" />
+            <text x="540" y="153" class="el" text-anchor="middle" dominant-baseline="central">
+              transition(id, 'PENDING', …)
+            </text>
+            <line class="e bad" x1="409" y1="210" x2="669" y2="210" marker-end="url(#ah15)" />
+            <text x="540" y="199" class="el" text-anchor="middle" dominant-baseline="central">
+              null(もう PENDING ではない)
+            </text>
+            <rect class="node note ok" x="44" y="242" width="182" height="32" rx="6" />
+            <text x="135" y="258" class="" text-anchor="middle" dominant-baseline="central">
+              A だけが GitHub を呼ぶ
+            </text>
+          </svg>
+          <figcaption>
+            「確認」と「更新」を1つの操作にする(compare-and-set)。同時に来ても、実行権を取れるのは1つだけ
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): createOrGet</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(20行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">createOrGet</span>(input: <span class="tk-t">NewRequest</span>): <span class="tk-t">Promise</span>&lt;{ request: <span class="tk-t">RepositoryRequest</span>; created: <span class="tk-k">boolean</span> }&gt; {
+  <span class="tk-k">for</span> (<span class="tk-k">const</span> existing <span class="tk-k">of</span> <span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()) {
+    <span class="tk-k">if</span> (existing.idempotencyKey === input.idempotencyKey)
+      <span class="tk-k">return</span> { request: existing, created: <span class="tk-k">false</span> };
+  }
+  <span class="tk-k">const</span> sameRepo = [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()].<span class="tk-f">some</span>(
+    (r) =&gt;
+      <span class="tk-n">IN_FLIGHT</span>.<span class="tk-f">includes</span>(r.status) &amp;&amp;
+      r.spec.owner.<span class="tk-f">toLowerCase</span>() === input.spec.owner.<span class="tk-f">toLowerCase</span>() &amp;&amp;
+      r.spec.name.<span class="tk-f">toLowerCase</span>() === input.spec.name.<span class="tk-f">toLowerCase</span>(),
+  );
+  <span class="tk-k">if</span> (sameRepo) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">InFlightConflictError</span>();
+
+  <span class="tk-k">const</span> request: <span class="tk-t">RepositoryRequest</span> = {
+    id: input.id,
+    idempotencyKey: input.idempotencyKey,
+    requestHash: input.requestHash,
+    spec: input.spec,
+    status: <span class="tk-s">'PENDING'</span>,
+    createdAt: input.now,
+    updatedAt: input.now,
+  };
+  <span class="tk-k">this</span>.byId.<span class="tk-f">set</span>(request.id, request);
+  <span class="tk-k">return</span> { request, created: <span class="tk-k">true</span> };
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): findById / list</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(46行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findById</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.byId.<span class="tk-f">get</span>(id) ?? <span class="tk-k">null</span>;
+}
+
+<span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(50行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">list</span>(filter: <span class="tk-t">ListFilter</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Page</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt;&gt; {
+  <span class="tk-k">const</span> all = [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()]
+    .<span class="tk-f">filter</span>((r) =&gt; filter.status === <span class="tk-k">undefined</span> || r.status === filter.status)
+    .<span class="tk-f">sort</span>((a, b) =&gt;
+      a.createdAt === b.createdAt ? (a.id &lt; b.id ? <span class="tk-n">1</span> : -<span class="tk-n">1</span>) : a.createdAt &lt; b.createdAt ? <span class="tk-n">1</span> : -<span class="tk-n">1</span>,
+    );
+  <span class="tk-k">return</span> <span class="tk-f">sliceToPage</span>(all, filter.limit, filter.offset);
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): transition / findStale</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(59行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">transition</span>(
+  id: <span class="tk-k">string</span>,
+  <span class="tk-k">from</span>: <span class="tk-t">RequestStatus</span>,
+  target: <span class="tk-t">TransitionTarget</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span> | <span class="tk-k">null</span>&gt; {
+  <span class="tk-k">const</span> current = <span class="tk-k">this</span>.byId.<span class="tk-f">get</span>(id);
+  <span class="tk-k">if</span> (!current || current.status !== <span class="tk-k">from</span>) <span class="tk-k">return</span> <span class="tk-k">null</span>;
+  <span class="tk-f">assertTransition</span>(<span class="tk-k">from</span>, target.to);
+
+  <span class="tk-k">const</span> base = {
+    id: current.id,
+    idempotencyKey: current.idempotencyKey,
+    requestHash: current.requestHash,
+    spec: current.spec,
+    createdAt: current.createdAt,
+    updatedAt: target.now,
+  };
+  <span class="tk-k">const</span> startedAt = <span class="tk-s">'startedAt'</span> <span class="tk-k">in</span> current ? current.startedAt : target.now;
+  <span class="tk-k">let</span> next: <span class="tk-t">RepositoryRequest</span>;
+  <span class="tk-k">switch</span> (target.to) {
+    <span class="tk-k">case</span> <span class="tk-s">'PROCESSING'</span>:
+      next = { ...base, status: <span class="tk-s">'PROCESSING'</span>, startedAt: target.now };
+      <span class="tk-k">break</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'SUCCEEDED'</span>:
+      next = {
+        ...base,
+        status: <span class="tk-s">'SUCCEEDED'</span>,
+        startedAt,
+        finishedAt: target.now,
+        repository: target.repository,
+        warnings: target.warnings,
+      };
+      <span class="tk-k">break</span>;
+    <span class="tk-k">case</span> <span class="tk-s">'FAILED'</span>:
+      next = {
+        ...base,
+        status: <span class="tk-s">'FAILED'</span>,
+        startedAt,
+        finishedAt: target.now,
+        error: target.error,
+      };
+      <span class="tk-k">break</span>;
+  }
+  <span class="tk-k">this</span>.byId.<span class="tk-f">set</span>(id, next);
+  <span class="tk-k">return</span> next;
+}
+
+<span class="tk-c">// ▼ reference/src/db/in-memory-request-repository.ts(106行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">findStale</span>(
+  statuses: <span class="tk-k">readonly</span> <span class="tk-t">RequestStatus</span>[],
+  olderThan: <span class="tk-k">string</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>[]&gt; {
+  <span class="tk-k">return</span> [...<span class="tk-k">this</span>.byId.<span class="tk-f">values</span>()].<span class="tk-f">filter</span>(
+    (r) =&gt; statuses.<span class="tk-f">includes</span>(r.status) &amp;&amp; r.updatedAt &lt; olderThan,
+  );
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>createOrGet</code> の中に
+            <code>await</code> が無いので、確認から保存までが一気に実行される
+          </li>
+          <li>
+            <code>transition</code> は、今の状態が <code>from</code> でなければ
+            <code>null</code>(compare-and-set)
+          </li>
+          <li>新しいオブジェクトを作って差し替える。<code>readonly</code> なので書き換えない</li>
+          <li>
+            <code>switch (target.to)</code> の各
+            <code>case</code> で、状態に必要な項目が足りないと型エラーになる(課題01の成果)
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>サービス: get / list / process</h2>
+        <h3>考え方</h3>
+        <p>
+          <code>process</code> は「実行権を取る → 外部を呼ぶ → 結果を保存する」の3段です。<strong
+            >どの道を通っても PROCESSING のまま放置しない</strong
+          >ことを意識します。
+        </p>
+        <details>
+          <summary>コードを見る(答え): get / list / process</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(50行目〜)</span>
+<span class="tk-k">async</span> <span class="tk-f">get</span>(id: <span class="tk-k">string</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> request = <span class="tk-k">await</span> <span class="tk-k">this</span>.deps.requests.<span class="tk-f">findById</span>(id);
+  <span class="tk-k">if</span> (!request) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'NOT_FOUND'</span>);
+  <span class="tk-k">return</span> request;
+}
+
+<span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(56行目〜)</span>
+<span class="tk-f">list</span>(filter: <span class="tk-t">ListFilter</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Page</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt;&gt; {
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.deps.requests.<span class="tk-f">list</span>(filter);
+}
+
+<span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(60行目〜)</span>
+<span class="tk-c">/**
+ * PENDING の要求を処理する: PENDING -&gt; PROCESSING -&gt; (GitHub呼び出し) -&gt; SUCCEEDED | FAILED
+ * 各遷移は compare-and-set なので、同じ要求を2か所が同時に処理しても二重実行にならない。
+ */</span>
+<span class="tk-k">async</span> <span class="tk-f">process</span>(request: <span class="tk-t">RepositoryRequest</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> { requests, provisioner, clock, logger } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> claimed = <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(request.id, <span class="tk-s">'PENDING'</span>, {
+    to: <span class="tk-s">'PROCESSING'</span>,
+    now: <span class="tk-f">nowIso</span>(clock),
+  });
+  <span class="tk-k">if</span> (!claimed || claimed.status !== <span class="tk-s">'PROCESSING'</span>) {
+    <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'REQUEST_IN_PROGRESS'</span>, { requestId: request.id, retryAfterSeconds: <span class="tk-n">5</span> });
+  }
+
+  <span class="tk-k">const</span> log = logger.<span class="tk-f">child</span>({ requestId: claimed.id });
+  log.<span class="tk-f">info</span>({ owner: claimed.spec.owner, repo: claimed.spec.name }, <span class="tk-s">'要求の処理を開始'</span>);
+
+  <span class="tk-k">let</span> outcome: <span class="tk-t">ProvisionResult</span>;
+  <span class="tk-k">try</span> {
+    outcome = <span class="tk-k">await</span> provisioner.<span class="tk-f">provision</span>(claimed.spec, {
+      requestId: claimed.id,
+      startedAt: claimed.startedAt,
+      logger: log,
+    });
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-c">// プロビジョナーは例外を投げない契約だが、バグでも要求が PROCESSING のまま残らないようにする</span>
+    outcome = <span class="tk-f">err</span>({ code: <span class="tk-s">'INTERNAL_ERROR'</span>, cause: error });
+  }
+  <span class="tk-k">return</span> <span class="tk-k">this</span>.<span class="tk-f">finalize</span>(claimed, outcome);
+}</code></pre>
+        </details>
+        <details>
+          <summary>コードを見る(答え): finalize(結果の保存)</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/services/provisioning-service.ts(91行目〜)</span>
+<span class="tk-c">/** 結果を保存して終端状態にする。 */</span>
+<span class="tk-k">private</span> <span class="tk-k">async</span> <span class="tk-f">finalize</span>(
+  processing: <span class="tk-t">Extract</span>&lt;<span class="tk-t">RepositoryRequest</span>, { status: <span class="tk-s">'PROCESSING'</span> }&gt;,
+  outcome: <span class="tk-t">ProvisionResult</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">RepositoryRequest</span>&gt; {
+  <span class="tk-k">const</span> { requests, clock, logger } = <span class="tk-k">this</span>.deps;
+  <span class="tk-k">const</span> log = logger.<span class="tk-f">child</span>({ requestId: processing.id });
+  <span class="tk-k">const</span> now = <span class="tk-f">nowIso</span>(clock);
+
+  <span class="tk-k">try</span> {
+    <span class="tk-k">const</span> saved = outcome.ok
+      ? <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(processing.id, <span class="tk-s">'PROCESSING'</span>, {
+          to: <span class="tk-s">'SUCCEEDED'</span>,
+          now,
+          repository: outcome.value.repository,
+          warnings: outcome.value.warnings,
+        })
+      : <span class="tk-k">await</span> requests.<span class="tk-f">transition</span>(processing.id, <span class="tk-s">'PROCESSING'</span>, {
+          to: <span class="tk-s">'FAILED'</span>,
+          now,
+          error: {
+            code: outcome.error.code,
+            message: <span class="tk-n">ERROR_CATALOG</span>[outcome.error.code].message,
+          },
+        });
+
+    <span class="tk-k">if</span> (!saved) {
+      <span class="tk-c">// 別の処理(復旧など)が先に終端状態にした。その結果を返す。</span>
+      <span class="tk-k">const</span> latest = <span class="tk-k">await</span> requests.<span class="tk-f">findById</span>(processing.id);
+      <span class="tk-k">if</span> (latest) <span class="tk-k">return</span> latest;
+      <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">AppError</span>(<span class="tk-s">'INTERNAL_ERROR'</span>, { internalDetail: <span class="tk-s">'要求が消えています'</span> });
+    }
+
+    <span class="tk-k">if</span> (outcome.ok) {
+      log.<span class="tk-f">info</span>(
+        {
+          status: saved.status,
+          repository: outcome.value.repository.fullName,
+          warnings: outcome.value.warnings,
+        },
+        <span class="tk-s">'要求の処理が完了'</span>,
+      );
+    } <span class="tk-k">else</span> {
+      <span class="tk-k">const</span> level = outcome.error.code === <span class="tk-s">'INTERNAL_ERROR'</span> ? <span class="tk-s">'error'</span> : <span class="tk-s">'warn'</span>;
+      log[level](
+        { status: saved.status, code: outcome.error.code, err: outcome.error.cause },
+        <span class="tk-s">'要求の処理が失敗'</span>,
+      );
+    }
+    <span class="tk-k">return</span> saved;
+  } <span class="tk-k">catch</span> (error) {
+    <span class="tk-k">if</span> (error <span class="tk-k">instanceof</span> <span class="tk-t">AppError</span>) <span class="tk-k">throw</span> error;
+    <span class="tk-c">// 最悪のケース: GitHubでは作成できたのに、結果をDBに保存できなかった。</span>
+    <span class="tk-c">// 要求は PROCESSING のまま残り、後の再送または起動時の復旧(reconcile)で解決される。</span>
+    log.<span class="tk-f">error</span>(
+      {
+        err: error,
+        githubRepository: outcome.ok ? outcome.value.repository.fullName : <span class="tk-k">undefined</span>,
+      },
+      <span class="tk-s">'処理結果の保存に失敗。要求は PROCESSING のまま残る(復旧処理で解決される)'</span>,
+    );
+    <span class="tk-k">throw</span> error;
+  }
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            最初の <code>transition</code> が実行権の取得。<code>null</code>
+            なら他の処理が先に取ったので、GitHub を呼ばない
+          </li>
+          <li>
+            プロビジョナーは例外を投げない約束だが、<code>try/catch</code> で
+            <code>INTERNAL_ERROR</code> に変える(約束が破られても状態が確定する)
+          </li>
+          <li>
+            保存するエラー文面は <code>ERROR_CATALOG</code> の定型文。<code>cause</code>
+            は保存せず、ログにだけ出す
+          </li>
+          <li><code>finalize</code> に切り出すと、課題10の復旧でも使える</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Composition Root: buildContainer</h2>
+        <h3>考え方</h3>
+        <p>「差し替えがあればそれ、無ければ本物を作る」を、依存される側から順に並べます。</p>
+        <figure class="dg">
+          <svg
+            viewBox="0 14 806 402"
+            style="max-width: 806px"
+            role="img"
+            aria-label="矢印の向きに注目。サービスも実装も、インターフェース(点線の箱)に向かう。本物を `new` するのは `composition.ts` だけで、テストは代わりにインメモリ版やスタブを渡す"
+          >
+            <defs>
+              <marker
+                id="ah16"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="ah" />
+              </marker>
+            </defs>
+            <line class="e" x1="579" y1="346" x2="669" y2="290" marker-end="url(#ah16)" />
+            <line class="e" x1="478" y1="346" x2="389" y2="290" marker-end="url(#ah16)" />
+            <line class="e dash" x1="705" y1="244" x2="705" y2="187" marker-end="url(#ah16)" />
+            <line class="e dash" x1="328" y1="244" x2="269" y2="187" marker-end="url(#ah16)" />
+            <line class="e dash" x1="142" y1="244" x2="201" y2="187" marker-end="url(#ah16)" />
+            <line class="e" x1="518" y1="66" x2="638" y2="123" marker-end="url(#ah16)" />
+            <line class="e" x1="422" y1="66" x2="302" y2="123" marker-end="url(#ah16)" />
+            <rect class="node key" x="386" y="24" width="168" height="38" rx="8" />
+            <text x="470" y="43" class="" text-anchor="middle" dominant-baseline="central">
+              ProvisioningService
+            </text>
+            <rect class="node dim" x="158" y="127" width="153" height="56" rx="8" />
+            <text x="235" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              RequestRepository
+            </text>
+            <text x="235" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              (インターフェース)
+            </text>
+            <rect class="node dim" x="614" y="127" width="182" height="56" rx="8" />
+            <text x="705" y="146" class="" text-anchor="middle" dominant-baseline="central">
+              RepositoryProvisioner
+            </text>
+            <text x="705" y="164" class="" text-anchor="middle" dominant-baseline="central">
+              (インターフェース)
+            </text>
+            <rect class="node" x="10" y="248" width="214" height="38" rx="8" />
+            <text x="118" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              InMemoryRequestRepository
+            </text>
+            <rect class="node" x="253" y="248" width="198" height="38" rx="8" />
+            <text x="352" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              SqliteRequestRepository
+            </text>
+            <rect class="node" x="618" y="248" width="175" height="38" rx="8" />
+            <text x="705" y="267" class="" text-anchor="middle" dominant-baseline="central">
+              ResilientProvisioner
+            </text>
+            <rect class="node key" x="450" y="350" width="157" height="56" rx="8" />
+            <text x="529" y="369" class="" text-anchor="middle" dominant-baseline="central">
+              composition.ts
+            </text>
+            <text x="529" y="387" class="" text-anchor="middle" dominant-baseline="central">
+              ここでだけ new する
+            </text>
+            <text x="362" y="83" class="el" text-anchor="middle" dominant-baseline="central">
+              使う
+            </text>
+            <text x="578" y="83" class="el" text-anchor="middle" dominant-baseline="central">
+              使う
+            </text>
+            <text x="172" y="204" class="el" text-anchor="middle" dominant-baseline="central">
+              実装
+            </text>
+            <text x="298" y="204" class="el" text-anchor="middle" dominant-baseline="central">
+              実装
+            </text>
+            <text x="713" y="215" class="el" text-anchor="start" dominant-baseline="central">
+              実装
+            </text>
+            <text x="434" y="307" class="el" text-anchor="middle" dominant-baseline="central">
+              new
+            </text>
+            <text x="624" y="307" class="el" text-anchor="middle" dominant-baseline="central">
+              new
+            </text>
+          </svg>
+          <figcaption>
+            矢印の向きに注目。サービスも実装も、インターフェース(点線の箱)に向かう。本物を
+            <code>new</code> するのは
+            <code>composition.ts</code> だけで、テストは代わりにインメモリ版やスタブを渡す
+          </figcaption>
+        </figure>
+        <details>
+          <summary>コードを見る(答え): buildContainer と createGitHubClient</summary>
+          <pre><code class="language-typescript"><span class="tk-c">// ▼ reference/src/composition.ts(41行目〜)</span>
+<span class="tk-c">/**
+ * Composition Root: 依存関係を組み立てる唯一の場所。
+ * 他のファイルは `new` で具体的な実装を作らず、必要なものを引数で受け取る。
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">buildContainer</span>(config: <span class="tk-t">AppConfig</span>, overrides: <span class="tk-t">Overrides</span> = {}): <span class="tk-t">Container</span> {
+  <span class="tk-k">const</span> logger = overrides.logger ?? <span class="tk-f">createLogger</span>(config.logLevel);
+  <span class="tk-k">const</span> clock = overrides.clock ?? systemClock;
+
+  <span class="tk-k">const</span> db = overrides.requests ? <span class="tk-k">null</span> : <span class="tk-f">openDatabase</span>(config.dbPath);
+  <span class="tk-k">const</span> requests = overrides.requests ?? <span class="tk-k">new</span> <span class="tk-t">SqliteRequestRepository</span>(db <span class="tk-k">as</span> <span class="tk-t">Database</span>.<span class="tk-t">Database</span>);
+
+  <span class="tk-k">const</span> provisioner =
+    overrides.provisioner ??
+    <span class="tk-k">new</span> <span class="tk-t">ResilientProvisioner</span>({
+      github: overrides.github ?? <span class="tk-f">createGitHubClient</span>(config, clock),
+      timeoutMs: config.githubTimeoutMs,
+      retryPolicy: { maxAttempts: config.githubMaxAttempts, baseDelayMs: <span class="tk-n">500</span>, maxDelayMs: <span class="tk-n">10_000</span> },
+      ...(overrides.sleep ? { sleep: overrides.sleep } : {}),
+    });
+
+  <span class="tk-k">const</span> service = <span class="tk-k">new</span> <span class="tk-t">ProvisioningService</span>({
+    requests,
+    provisioner,
+    clock,
+    ids: overrides.ids ?? uuidGenerator,
+    logger,
+    leaseMs: config.processingLeaseMs,
+  });
+  <span class="tk-k">const</span> app = <span class="tk-f">buildApp</span>({ service, logger });
+
+  <span class="tk-k">return</span> {
+    app,
+    service,
+    db,
+    <span class="tk-k">async</span> <span class="tk-f">close</span>() {
+      <span class="tk-k">await</span> app.<span class="tk-f">close</span>();
+      db?.<span class="tk-f">close</span>();
+    },
+  };
+}
+
+<span class="tk-c">// ▼ reference/src/composition.ts(82行目〜)</span>
+<span class="tk-k">function</span> <span class="tk-f">createGitHubClient</span>(config: <span class="tk-t">AppConfig</span>, clock: <span class="tk-t">Clock</span>): <span class="tk-t">GitHubClient</span> {
+  <span class="tk-k">return</span> config.githubClient === <span class="tk-s">'fake'</span>
+    ? <span class="tk-k">new</span> <span class="tk-t">FakeGitHubClient</span>({ clock, simulateByName: <span class="tk-k">true</span> })
+    : <span class="tk-k">new</span> <span class="tk-t">OctokitGitHubClient</span>({ token: config.githubToken ?? <span class="tk-s">''</span> });
+}</code></pre>
+        </details>
+        <h3>書き方のポイント</h3>
+        <ul>
+          <li>
+            <code>overrides.x ?? 本物</code> の <code>??</code> で、指定があるときは本物を<strong
+              >作らない</strong
+            >
+          </li>
+          <li><code>requests</code> を差し替えたら DB を開かない(テストでファイルが作られない)</li>
+          <li>時計と ID の生成も依存。差し替えればテストの結果が毎回同じになる</li>
+        </ul>
+      </section>
+      <section>
+        <h2>つまずきやすい点</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>やりがちな書き方</th>
+                <th>何が起きるか</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>サービスの中で <code>new SqliteRequestRepository()</code></td>
+                <td>テストで差し替えられない</td>
+              </tr>
+              <tr>
+                <td><code>findById</code> で状態を確認してから、別の呼び出しで更新</td>
+                <td>間に <code>await</code> があり、二重実行が起きる</td>
+              </tr>
+              <tr>
+                <td><code>error.cause</code> を DB に保存</td>
+                <td>内部情報が API の応答に出うる</td>
+              </tr>
+              <tr>
+                <td><code>new Date()</code> を直接呼ぶ</td>
+                <td>時刻に関するテストが書けない</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>確かめる</h2>
+        <pre><code class="language-bash">npm run exercise -- 06</code></pre>
+      </section>
+      <section>
+        <h2>自分の言葉で説明してみる</h2>
+        <ul>
+          <li>インターフェースは「使う側」と「実装する側」のどちらの都合で決める?</li>
+          <li>Fake と本物が食い違わないことを、何で保証している?</li>
+        </ul>
+      </section>
+      <nav>
+        <a href="05-api-design.html">← 課題05</a><a href="index.html">解説の一覧</a
+        ><a href="07-testing.html">課題07 →</a>
+      </nav>
+    </main>
+  </body>
+</html>

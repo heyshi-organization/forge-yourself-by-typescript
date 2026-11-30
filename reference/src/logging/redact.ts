@@ -39,22 +39,29 @@ export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet<obje
   if (depth >= MAX_DEPTH) return '[TRUNCATED]';
   if (seen.has(value)) return '[CIRCULAR]';
   seen.add(value);
+  try {
+    if (value instanceof Error) {
+      return {
+        name: value.name,
+        message: redactString(value.message),
+        ...(value.stack === undefined ? {} : { stack: redactString(value.stack) }),
+        ...(value.cause === undefined
+          ? {}
+          : { cause: redactSecrets(value.cause, depth + 1, seen) }),
+      };
+    }
+    if (Array.isArray(value)) return value.map((v) => redactSecrets(v, depth + 1, seen));
 
-  if (value instanceof Error) {
-    return {
-      name: value.name,
-      message: redactString(value.message),
-      ...(value.stack === undefined ? {} : { stack: redactString(value.stack) }),
-      ...(value.cause === undefined ? {} : { cause: redactSecrets(value.cause, depth + 1, seen) }),
-    };
+    const out: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(value)) {
+      out[key] = SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(v, depth + 1, seen);
+    }
+    return out;
+  } finally {
+    // seen に残すのは、いまたどっている途中のオブジェクトだけ。
+    // 外さないと、同じオブジェクトが別の場所に現れただけで循環と判定してしまう。
+    seen.delete(value);
   }
-  if (Array.isArray(value)) return value.map((v) => redactSecrets(v, depth + 1, seen));
-
-  const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(value)) {
-    out[key] = SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(v, depth + 1, seen);
-  }
-  return out;
 }
 // @starter-else
 //| // TODO(ex08): 秘密情報をログに出さないための関数を実装する(docs/exercises/08-error-handling.md)
