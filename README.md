@@ -25,9 +25,12 @@
 
 ## 学習を始める(5分)
 
+このリポジトリはテンプレートです。**払い出した自分のリポジトリ**で進めます。払い出しと設定の手順: [テンプレートから払い出して学習を始める](docs/using-this-template.md)
+
 ```bash
-# 1. 自分のコピーを作る(fork するか、このリポジトリを自分のアカウントにコピー)。公開/非公開どちらでもよい
-git clone <自分のリポジトリのURL> && cd forge-yourself-by-typescript
+# 1. テンプレートから自分のコピーを作る(public がおすすめ)
+gh repo create <owner>/<repo> --public --template heyshi-organization/forge-yourself-by-typescript
+git clone https://github.com/<owner>/<repo>.git && cd <repo>
 
 # 2. 環境(Node.js 24.19 以上 25 未満)。詳細: docs/development-environment.md
 node -v && npm ci

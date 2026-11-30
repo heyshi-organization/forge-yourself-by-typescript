@@ -98,7 +98,7 @@ gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/protect-ma
 
 ## 4. 学習者(自分のコピーで学ぶ人)向け
 
-1. このリポジトリを **fork** するか、テンプレートとして**自分のアカウント**にコピーする(Public でも Private でもよい)
+1. このリポジトリをテンプレートとして払い出す(手順: [using-this-template.md](using-this-template.md)。public がおすすめ)
 2. 上の 1(Secret Scanning 等)を自分のリポジトリで有効化する
 3. 2-1 のブランチ保護を設定し、PR 経由で `main` に変更を入れる練習をする
 4. `Actions` タブでワークフローを有効にする(fork ではワークフローが無効のことがある)
