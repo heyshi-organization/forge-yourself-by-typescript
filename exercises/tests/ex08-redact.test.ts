@@ -65,6 +65,13 @@ describe('redactSecrets', () => {
     a.self = a;
     expect(redactSecrets(a)).toEqual({ name: 'a', self: '[CIRCULAR]' });
   });
+  it('同じオブジェクトが2回現れても、循環でなければ中身を残す', () => {
+    const shared = { name: 'a' };
+    expect(redactSecrets({ first: shared, list: [shared] })).toEqual({
+      first: { name: 'a' },
+      list: [{ name: 'a' }],
+    });
+  });
   it('深すぎる入れ子は打ち切る', () => {
     let deep: Record<string, unknown> = { leaf: FAKE_PAT };
     for (let i = 0; i < 20; i++) deep = { child: deep };

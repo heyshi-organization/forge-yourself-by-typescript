@@ -489,22 +489,29 @@
   <span class="tk-k">if</span> (depth &gt;= <span class="tk-n">MAX_DEPTH</span>) <span class="tk-k">return</span> <span class="tk-s">'[TRUNCATED]'</span>;
   <span class="tk-k">if</span> (seen.<span class="tk-f">has</span>(value)) <span class="tk-k">return</span> <span class="tk-s">'[CIRCULAR]'</span>;
   seen.<span class="tk-f">add</span>(value);
+  <span class="tk-k">try</span> {
+    <span class="tk-k">if</span> (value <span class="tk-k">instanceof</span> <span class="tk-t">Error</span>) {
+      <span class="tk-k">return</span> {
+        name: value.name,
+        message: <span class="tk-f">redactString</span>(value.message),
+        ...(value.stack === <span class="tk-k">undefined</span> ? {} : { stack: <span class="tk-f">redactString</span>(value.stack) }),
+        ...(value.cause === <span class="tk-k">undefined</span>
+          ? {}
+          : { cause: <span class="tk-f">redactSecrets</span>(value.cause, depth + <span class="tk-n">1</span>, seen) }),
+      };
+    }
+    <span class="tk-k">if</span> (<span class="tk-t">Array</span>.<span class="tk-f">isArray</span>(value)) <span class="tk-k">return</span> value.<span class="tk-f">map</span>((v) =&gt; <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen));
 
-  <span class="tk-k">if</span> (value <span class="tk-k">instanceof</span> <span class="tk-t">Error</span>) {
-    <span class="tk-k">return</span> {
-      name: value.name,
-      message: <span class="tk-f">redactString</span>(value.message),
-      ...(value.stack === <span class="tk-k">undefined</span> ? {} : { stack: <span class="tk-f">redactString</span>(value.stack) }),
-      ...(value.cause === <span class="tk-k">undefined</span> ? {} : { cause: <span class="tk-f">redactSecrets</span>(value.cause, depth + <span class="tk-n">1</span>, seen) }),
-    };
+    <span class="tk-k">const</span> out: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">unknown</span>&gt; = {};
+    <span class="tk-k">for</span> (<span class="tk-k">const</span> [key, v] <span class="tk-k">of</span> <span class="tk-t">Object</span>.<span class="tk-f">entries</span>(value)) {
+      out[key] = <span class="tk-n">SECRET_KEY_PATTERN</span>.<span class="tk-f">test</span>(key) ? <span class="tk-n">REDACTED</span> : <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen);
+    }
+    <span class="tk-k">return</span> out;
+  } <span class="tk-k">finally</span> {
+    <span class="tk-c">// seen に残すのは、いまたどっている途中のオブジェクトだけ。</span>
+    <span class="tk-c">// 外さないと、同じオブジェクトが別の場所に現れただけで循環と判定してしまう。</span>
+    seen.<span class="tk-k">delete</span>(value);
   }
-  <span class="tk-k">if</span> (<span class="tk-t">Array</span>.<span class="tk-f">isArray</span>(value)) <span class="tk-k">return</span> value.<span class="tk-f">map</span>((v) =&gt; <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen));
-
-  <span class="tk-k">const</span> out: <span class="tk-t">Record</span>&lt;<span class="tk-k">string</span>, <span class="tk-k">unknown</span>&gt; = {};
-  <span class="tk-k">for</span> (<span class="tk-k">const</span> [key, v] <span class="tk-k">of</span> <span class="tk-t">Object</span>.<span class="tk-f">entries</span>(value)) {
-    out[key] = <span class="tk-n">SECRET_KEY_PATTERN</span>.<span class="tk-f">test</span>(key) ? <span class="tk-n">REDACTED</span> : <span class="tk-f">redactSecrets</span>(v, depth + <span class="tk-n">1</span>, seen);
-  }
-  <span class="tk-k">return</span> out;
 }</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -516,8 +523,8 @@
           </li>
           <li>
             <code>seen</code>
-            は訪問済みの記録。この実装は、循環していなくても<strong>同じオブジェクトが2回現れる</strong>と2回目を
-            <code>[CIRCULAR]</code> にする
+            には<strong>いまたどっている途中</strong>のオブジェクトだけを残し、<code>finally</code>
+            で外す。同じオブジェクトが別の場所に2回現れても、循環とは判定しない
           </li>
           <li>深さの上限があるので、非常に深いデータでも止まる</li>
         </ul>
