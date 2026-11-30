@@ -76,13 +76,13 @@ git switch -c feature/ex01
 
 [課題01](exercises/01-typescript-types.md) から順に進め、PR を作って `main` に取り込みます。
 
-> ⚠️ `npm run verify` には `starter:check`(`starter/src` が自動生成の雛形と一致するかの検査)が含まれます。**`starter/src` に実装を書くと、ここで失敗します。** 学習中は、必要な検査を個別に実行してください。CI でこの検査が動くのは、`reference/src` か生成スクリプトを変えたときだけです。
->
-> ```bash
-> npm run typecheck && npm run lint && npm run format:check && npm run test:coverage && npm run exercise:verify && npm run check:workflows && npm run check:secrets && npm run lab:verify && npm run audit
-> ```
->
-> `npm run starter:generate` は実行しないでください。自分の実装が消えます。
+PR の前に、CI と同じ検査をローカルで実行します。
+
+```bash
+npm run verify
+```
+
+> ⚠️ `npm run starter:generate` は実行しないでください(教材を管理する人向けのコマンドです)。自分の実装が消えます。
 
 詰まったら、課題文のヒント → [解説(HTML・答えを含む)](explanations/) の順に使います。解説はブラウザで開きます。
 
