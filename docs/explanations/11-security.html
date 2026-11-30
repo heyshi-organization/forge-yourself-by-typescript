@@ -22,6 +22,54 @@
         8つの脆弱性の直し方の要点です。修正版は、<strong>自分で直してテストが通った後に</strong>比べてください。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/security-labs/README.md"
+                    ><code>security-labs/README.md</code></a
+                  >
+                </td>
+                <td>進め方と CodeQL の実測結果</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/tree/main/security-labs/"
+                    ><code>security-labs/</code></a
+                  >
+                </td>
+                <td>各演習の脆弱版・テスト・修正版</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>:
+            課題04の検証、課題05のエラー処理、課題09のバインド変数
+          </li>
+          <li><strong>この成果を使う場所</strong>: 課題13のレビュー観点</li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>npm run lab:start -- &lt;番号&gt;</code></li>
@@ -51,7 +99,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import Database from 'better-sqlite3';
+          <pre><code>// ▼ security-labs/01-sql-injection/solution/app.ts.txt
+import Database from 'better-sqlite3';
 import Fastify from 'fastify';
 import { z } from 'zod';
 
@@ -87,7 +136,8 @@ export function buildLabApp(db: Database.Database) {
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import { execFile } from 'node:child_process';
+          <pre><code>// ▼ security-labs/02-command-injection/solution/app.ts.txt
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import Fastify from 'fastify';
 
@@ -123,7 +173,8 @@ export function buildLabApp() {
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import { readFileSync, realpathSync } from 'node:fs';
+          <pre><code>// ▼ security-labs/03-path-traversal/solution/app.ts.txt
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import Fastify from 'fastify';
 
@@ -168,7 +219,8 @@ export function buildLabApp(baseDir: string) {
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import Fastify from 'fastify';
+          <pre><code>// ▼ security-labs/04-input-validation/solution/app.ts.txt
+import Fastify from 'fastify';
 import { z } from 'zod';
 
 const createSchema = z
@@ -219,7 +271,8 @@ export function buildLabApp() {
         <p>コードは履歴に残る。<strong>環境変数</strong>から受け取り、無ければ起動しない</p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import { createHmac, timingSafeEqual } from 'node:crypto';
+          <pre><code>// ▼ security-labs/05-hardcoded-secret/solution/app.ts.txt
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import Fastify from 'fastify';
 
 export function buildLabApp(env: Record&lt;string, string | undefined&gt; = process.env) {
@@ -258,7 +311,8 @@ export function buildLabApp(env: Record&lt;string, string | undefined&gt; = proc
         <p>内部情報が攻撃の手がかりになる。<strong>定型文と ID</strong> を返し、詳細はログへ</p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import { randomUUID } from 'node:crypto';
+          <pre><code>// ▼ security-labs/06-error-disclosure/solution/app.ts.txt
+import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
 import Fastify from 'fastify';
 
@@ -293,7 +347,8 @@ export function buildLabApp(db: Database.Database, log: (entry: object) =&gt; vo
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import Fastify from 'fastify';
+          <pre><code>// ▼ security-labs/07-broken-access-control/solution/app.ts.txt
+import Fastify from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 interface Item {
@@ -377,7 +432,8 @@ export function buildLabApp() {
         </p>
         <details>
           <summary>コードを見る(答え): 修正版</summary>
-          <pre><code>import Fastify from 'fastify';
+          <pre><code>// ▼ security-labs/08-ssrf/solution/app.ts.txt
+import Fastify from 'fastify';
 
 /** 取得を許可するホスト(許可リスト)。拒否リストは抜け漏れが出やすいので使わない。 */
 const ALLOWED_HOSTS = new Set(['avatars.githubusercontent.com']);

@@ -23,6 +23,127 @@
         <code>new</code> するのは1か所だけです。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/request-repository.ts"
+                    ><code>reference/src/db/request-repository.ts</code></a
+                  >
+                </td>
+                <td>保存先のインターフェース。<strong>先に読む</strong></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/in-memory-request-repository.ts"
+                    ><code>reference/src/db/in-memory-request-repository.ts</code></a
+                  >
+                </td>
+                <td>インメモリの実装</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/types.ts"
+                    ><code>reference/src/provisioning/types.ts</code></a
+                  >
+                </td>
+                <td>GitHub 側の処理のインターフェース</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/services/provisioning-service.ts"
+                    ><code>reference/src/services/provisioning-service.ts</code></a
+                  >
+                </td>
+                <td><code>get</code> / <code>list</code> / <code>process</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/composition.ts"
+                    ><code>reference/src/composition.ts</code></a
+                  >
+                </td>
+                <td>依存を組み立てる</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/clock.ts"
+                    ><code>reference/src/shared/clock.ts</code></a
+                  >
+                </td>
+                <td>時計の注入</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/ids.ts"
+                    ><code>reference/src/shared/ids.ts</code></a
+                  >
+                </td>
+                <td>ID 生成の注入</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/logging/logger.ts"
+                    ><code>reference/src/logging/logger.ts</code></a
+                  >
+                </td>
+                <td>ロガー。出力前に秘密を伏せる</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/main.ts"
+                    ><code>reference/src/main.ts</code></a
+                  >
+                </td>
+                <td>起動時に <code>buildContainer</code> を呼ぶ</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題01の状態遷移、課題02の <code>Result</code> と
+            <code>Page</code>
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>:
+            インターフェースの実装は課題08・09。結果の保存(<code>finalize</code>)は課題10でも使う
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li>インターフェース <code>RequestRepository</code> のコメントを読む</li>
@@ -41,7 +162,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): createOrGet</summary>
-          <pre><code>async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
+          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(20行目〜)
+async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
   for (const existing of this.byId.values()) {
     if (existing.idempotencyKey === input.idempotencyKey)
       return { request: existing, created: false };
@@ -69,10 +191,12 @@
         </details>
         <details>
           <summary>コードを見る(答え): findById / list</summary>
-          <pre><code>async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
+          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(46行目〜)
+async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
   return this.byId.get(id) ?? null;
 }
 
+// ▼ reference/src/db/in-memory-request-repository.ts(50行目〜)
 async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
   const all = [...this.byId.values()]
     .filter((r) =&gt; filter.status === undefined || r.status === filter.status)
@@ -84,7 +208,8 @@ async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
         </details>
         <details>
           <summary>コードを見る(答え): transition / findStale</summary>
-          <pre><code>async transition(
+          <pre><code>// ▼ reference/src/db/in-memory-request-repository.ts(59行目〜)
+async transition(
   id: string,
   from: RequestStatus,
   target: TransitionTarget,
@@ -131,6 +256,7 @@ async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
   return next;
 }
 
+// ▼ reference/src/db/in-memory-request-repository.ts(106行目〜)
 async findStale(
   statuses: readonly RequestStatus[],
   olderThan: string,
@@ -167,16 +293,19 @@ async findStale(
         </p>
         <details>
           <summary>コードを見る(答え): get / list / process</summary>
-          <pre><code>async get(id: string): Promise&lt;RepositoryRequest&gt; {
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(50行目〜)
+async get(id: string): Promise&lt;RepositoryRequest&gt; {
   const request = await this.deps.requests.findById(id);
   if (!request) throw new AppError('NOT_FOUND');
   return request;
 }
 
+// ▼ reference/src/services/provisioning-service.ts(56行目〜)
 list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
   return this.deps.requests.list(filter);
 }
 
+// ▼ reference/src/services/provisioning-service.ts(60行目〜)
 /**
  * PENDING の要求を処理する: PENDING -&gt; PROCESSING -&gt; (GitHub呼び出し) -&gt; SUCCEEDED | FAILED
  * 各遷移は compare-and-set なので、同じ要求を2か所が同時に処理しても二重実行にならない。
@@ -210,7 +339,8 @@ async process(request: RepositoryRequest): Promise&lt;RepositoryRequest&gt; {
         </details>
         <details>
           <summary>コードを見る(答え): finalize(結果の保存)</summary>
-          <pre><code>/** 結果を保存して終端状態にする。 */
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(91行目〜)
+/** 結果を保存して終端状態にする。 */
 private async finalize(
   processing: Extract&lt;RepositoryRequest, { status: 'PROCESSING' }&gt;,
   outcome: ProvisionResult,
@@ -298,7 +428,8 @@ private async finalize(
         <p>「差し替えがあればそれ、無ければ本物を作る」を、依存される側から順に並べます。</p>
         <details>
           <summary>コードを見る(答え): buildContainer と createGitHubClient</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/composition.ts(41行目〜)
+/**
  * Composition Root: 依存関係を組み立てる唯一の場所。
  * 他のファイルは `new` で具体的な実装を作らず、必要なものを引数で受け取る。
  */
@@ -339,6 +470,7 @@ export function buildContainer(config: AppConfig, overrides: Overrides = {}): Co
   };
 }
 
+// ▼ reference/src/composition.ts(82行目〜)
 function createGitHubClient(config: AppConfig, clock: Clock): GitHubClient {
   return config.githubClient === 'fake'
     ? new FakeGitHubClient({ clock, simulateByName: true })

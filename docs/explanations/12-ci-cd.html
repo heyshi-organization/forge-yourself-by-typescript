@@ -22,6 +22,61 @@
         雛形の危ない点を1つずつ直します。<strong>権限を最小に、使うコードを固定し、時間に上限を付ける</strong>のが基本です。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/starter/ci/ci.yml"
+                    ><code>starter/ci/ci.yml</code></a
+                  >
+                </td>
+                <td>書き上げる雛形</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/.github/workflows/ci.yml"
+                    ><code>.github/workflows/ci.yml</code></a
+                  >
+                </td>
+                <td>このリポジトリの CI。書き終えた後に見比べる</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/scripts/check-workflows.mjs"
+                    ><code>scripts/check-workflows.mjs</code></a
+                  >
+                </td>
+                <td>合否を判定する検査</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: これまでの検査コマンド</li>
+          <li><strong>この成果を使う場所</strong>: 課題13で全部の検査を通す</li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>npm run exercise -- 12</code> で違反の一覧を見る</li>

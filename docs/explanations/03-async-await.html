@@ -22,6 +22,74 @@
         3つの部品はどれも「<strong>成功・失敗・時間切れの全部の道で、後始末と終了条件があるか</strong>」を考えると書けます。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/timeout.ts"
+                    ><code>reference/src/async/timeout.ts</code></a
+                  >
+                </td>
+                <td><code>withTimeout</code> と <code>TimeoutError</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/retry.ts"
+                    ><code>reference/src/async/retry.ts</code></a
+                  >
+                </td>
+                <td><code>retry</code>・<code>computeBackoffMs</code> と、その設定の型</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/concurrency.ts"
+                    ><code>reference/src/async/concurrency.ts</code></a
+                  >
+                </td>
+                <td><code>mapWithConcurrency</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/sleep.ts"
+                    ><code>reference/src/async/sleep.ts</code></a
+                  >
+                </td>
+                <td><code>retry</code> が待つときに使う</td>
+                <td>用意済み</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題02までの型の書き方</li>
+          <li>
+            <strong>この成果を使う場所</strong>: <code>withTimeout</code> と
+            <code>retry</code> は課題08、<code>mapWithConcurrency</code> は課題10
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>withTimeout</code></li>
@@ -40,7 +108,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): withTimeout</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/async/timeout.ts(12行目〜)
+/**
  * fn を実行し、ms を超えたら TimeoutError で reject する。
  * 超過時は fn に渡した signal を abort するので、fn 側(fetchなど)は中断できる。
  * 結果が出た後はタイマーを必ず片付ける(プロセスが終了できなくなるため)。
@@ -93,7 +162,8 @@ export async function withTimeout&lt;T&gt;(
         </p>
         <details>
           <summary>コードを見る(答え): computeBackoffMs</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/async/retry.ts(35行目〜)
+/**
  * 指数バックオフ + Full Jitter。
  * failedAttempt は「失敗した試行の番号(1始まり)」。
  * 上限 = min(maxDelayMs, baseDelayMs * 2^(failedAttempt-1)) として、0〜上限 の範囲で乱数を掛ける。
@@ -124,7 +194,8 @@ export function computeBackoffMs(
         </p>
         <details>
           <summary>コードを見る(答え): retry</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/async/retry.ts(49行目〜)
+/**
  * fn を最大 policy.maxAttempts 回まで実行する。
  * - 成功したらその値を返す。
  * - isRetryable が false のエラーは、そのまま(ラップせず)投げる。
@@ -183,7 +254,8 @@ export async function retry&lt;T&gt;(
         </p>
         <details>
           <summary>コードを見る(答え): mapWithConcurrency</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/async/concurrency.ts(2行目〜)
+/**
  * items を最大 limit 個ずつ並行に処理する。結果は入力と同じ順序で返す。
  * どれか1つでも reject したら、全体も reject する(新しい要素の開始はそれ以降行わない)。
  */

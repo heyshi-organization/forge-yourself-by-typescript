@@ -23,6 +23,98 @@
         結果の保存」の<strong>どこで止まっても、後で正しい結果にたどり着ける</strong>ようにします。コードを書く前に、止まる場所ごとの対応を表にします。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/services/provisioning-service.ts"
+                    ><code>reference/src/services/provisioning-service.ts</code></a
+                  >
+                </td>
+                <td><code>submit</code> / <code>recover</code> / <code>recoverStale</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/request-hash.ts"
+                    ><code>reference/src/domain/request-hash.ts</code></a
+                  >
+                </td>
+                <td>要求内容のハッシュ <code>hashSpec</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/request-repository.ts"
+                    ><code>reference/src/db/request-repository.ts</code></a
+                  >
+                </td>
+                <td><code>createOrGet</code> / <code>findStale</code> の契約</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/resilient-provisioner.ts"
+                    ><code>reference/src/provisioning/resilient-provisioner.ts</code></a
+                  >
+                </td>
+                <td><code>reconcile</code>(課題08)</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/main.ts"
+                    ><code>reference/src/main.ts</code></a
+                  >
+                </td>
+                <td>起動時に <code>recoverStale</code> を呼ぶ</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/test-support/faulty-repository.ts"
+                    ><code>test-support/faulty-repository.ts</code></a
+                  >
+                </td>
+                <td>保存の失敗を再現する</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題03の <code>mapWithConcurrency</code>、課題06の
+            <code>process</code> と <code>finalize</code>、課題08の
+            <code>reconcile</code>、課題09の保存
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>: これでアプリ全体が動く。課題05の
+            <code>POST</code> が <code>submit</code> を呼ぶ
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>submit</code> の分岐を日本語で書き出す</li>
@@ -80,7 +172,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): submit</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(173行目〜)
+/**
  * リポジトリ作成要求を受け付ける(冪等)。
  *  - 初めてのキー: 保存して処理する
  *  - 同じキー・同じ内容: 前回の結果を返す(再実行しない)
@@ -136,7 +229,8 @@ async submit(input: SubmitInput): Promise&lt;SubmitOutput&gt; {
         </p>
         <details>
           <summary>コードを見る(答え): resolveReplay / isStale</summary>
-          <pre><code>private async resolveReplay(request: RepositoryRequest): Promise&lt;RepositoryRequest&gt; {
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(208行目〜)
+private async resolveReplay(request: RepositoryRequest): Promise&lt;RepositoryRequest&gt; {
   if (request.status === 'SUCCEEDED' || request.status === 'FAILED') return request;
 
   if (!this.isStale(request)) {
@@ -145,6 +239,7 @@ async submit(input: SubmitInput): Promise&lt;SubmitOutput&gt; {
   return this.recover(request);
 }
 
+// ▼ reference/src/services/provisioning-service.ts(217行目〜)
 private isStale(request: RepositoryRequest): boolean {
   return Date.parse(request.updatedAt) &lt; this.deps.clock.now().getTime() - this.deps.leaseMs;
 }</code></pre>
@@ -166,7 +261,8 @@ private isStale(request: RepositoryRequest): boolean {
         </p>
         <details>
           <summary>コードを見る(答え): recover</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(221行目〜)
+/**
  * 中断された要求を後始末する。
  *  - PENDING: まだGitHubを呼んでいない。通常どおり処理する。
  *  - PROCESSING: GitHubを呼んだかもしれない。reconcile で「実際に作られたか」を確認する。
@@ -192,7 +288,8 @@ async recover(request: RepositoryRequest): Promise&lt;RepositoryRequest&gt; {
         </details>
         <details>
           <summary>コードを見る(答え): recoverStale</summary>
-          <pre><code>/** 起動時などに、中断されたまま残っている要求をまとめて復旧する。 */
+          <pre><code>// ▼ reference/src/services/provisioning-service.ts(245行目〜)
+/** 起動時などに、中断されたまま残っている要求をまとめて復旧する。 */
 async recoverStale(concurrency = 3): Promise&lt;RecoveryReport&gt; {
   const { requests, clock, leaseMs, logger } = this.deps;
   const cutoff = new Date(clock.now().getTime() - leaseMs).toISOString();

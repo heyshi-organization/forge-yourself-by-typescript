@@ -19,6 +19,64 @@
         この課題の中心は「<strong>ありえないデータを、型で書けなくする</strong>」こと。先に「どの状態が、どのデータを持つか」を表にしてから型にします。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/request.ts"
+                    ><code>reference/src/domain/request.ts</code></a
+                  >
+                </td>
+                <td>作成要求の型。アプリ全体がこの型を使う</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/domain/state-machine.ts"
+                    ><code>reference/src/domain/state-machine.ts</code></a
+                  >
+                </td>
+                <td>状態遷移のルール</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/resource.ts"
+                    ><code>reference/src/http/resource.ts</code></a
+                  >
+                </td>
+                <td>内部の型を、API で返す形に変換する。<code>assertNever</code> を使う</td>
+                <td><strong>この課題で実装</strong>(1行)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: なし(最初の課題)</li>
+          <li>
+            <strong>この成果を使う場所</strong>: 型は全体で使う。<code>assertTransition</code>
+            は課題06・09の <code>transition</code>
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>as const</code> の配列から Union 型を作る</li>
@@ -36,7 +94,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): domain/request.ts の型</summary>
-          <pre><code>export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+          <pre><code>// ▼ reference/src/domain/request.ts(11行目〜)
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export type Visibility = (typeof VISIBILITIES)[number];
 export type OwnerType = (typeof OWNER_TYPES)[number];</code></pre>
         </details>
@@ -63,7 +122,8 @@ export type OwnerType = (typeof OWNER_TYPES)[number];</code></pre>
         </p>
         <details>
           <summary>コードを見る(答え): RepositorySpec と GitHubRepositoryInfo</summary>
-          <pre><code>/** GitHubに作ってほしいリポジトリの仕様(入力値検証済み)。 */
+          <pre><code>// ▼ reference/src/domain/request.ts(15行目〜)
+/** GitHubに作ってほしいリポジトリの仕様(入力値検証済み)。 */
 export interface RepositorySpec {
   readonly owner: string;
   readonly ownerType: OwnerType;
@@ -74,6 +134,7 @@ export interface RepositorySpec {
   readonly topics: readonly string[];
 }
 
+// ▼ reference/src/domain/request.ts(26行目〜)
 /** GitHub上に作成されたリポジトリの情報。 */
 export interface GitHubRepositoryInfo {
   readonly id: number;
@@ -83,6 +144,7 @@ export interface GitHubRepositoryInfo {
   readonly createdAt: string;
 }
 
+// ▼ reference/src/domain/request.ts(35行目〜)
 /** 利用者に見せてよいエラー情報(内部の詳細は含めない)。 */
 export interface RequestError {
   readonly code: string;
@@ -91,7 +153,8 @@ export interface RequestError {
         </details>
         <details>
           <summary>コードを見る(答え): RepositoryRequest</summary>
-          <pre><code>interface RequestBase {
+          <pre><code>// ▼ reference/src/domain/request.ts(41行目〜)
+interface RequestBase {
   readonly id: string;
   readonly idempotencyKey: string;
   /** specのSHA-256。同じIdempotency-Keyで内容が違う要求を検出するために使う。 */
@@ -101,6 +164,7 @@ export interface RequestError {
   readonly updatedAt: string;
 }
 
+// ▼ reference/src/domain/request.ts(51行目〜)
 /**
  * 状態ごとに「持っているはずのフィールド」が変わるので、判別可能なUnion型で表す。
  * status を絞り込む(narrowing)と、対応するフィールドが型安全に使える。
@@ -151,7 +215,8 @@ export type RepositoryRequest =
         </p>
         <details>
           <summary>コードを見る(答え): ALLOWED_TRANSITIONS と4つの関数</summary>
-          <pre><code>/** 許可される遷移の一覧。ここに無い遷移はすべて不正。 */
+          <pre><code>// ▼ reference/src/domain/state-machine.ts(14行目〜)
+/** 許可される遷移の一覧。ここに無い遷移はすべて不正。 */
 export const ALLOWED_TRANSITIONS: Readonly&lt;Record&lt;RequestStatus, readonly RequestStatus[]&gt;&gt; = {
   PENDING: ['PROCESSING'],
   PROCESSING: ['SUCCEEDED', 'FAILED'],
@@ -159,19 +224,23 @@ export const ALLOWED_TRANSITIONS: Readonly&lt;Record&lt;RequestStatus, readonly 
   FAILED: [],
 };
 
+// ▼ reference/src/domain/state-machine.ts(22行目〜)
 export function canTransition(from: RequestStatus, to: RequestStatus): boolean {
   return ALLOWED_TRANSITIONS[from].includes(to);
 }
 
+// ▼ reference/src/domain/state-machine.ts(26行目〜)
 /** SUCCEEDED / FAILED は終端状態。 */
 export function isTerminal(status: RequestStatus): boolean {
   return ALLOWED_TRANSITIONS[status].length === 0;
 }
 
+// ▼ reference/src/domain/state-machine.ts(31行目〜)
 export function assertTransition(from: RequestStatus, to: RequestStatus): void {
   if (!canTransition(from, to)) throw new InvalidTransitionError(from, to);
 }
 
+// ▼ reference/src/domain/state-machine.ts(35行目〜)
 /** switch の網羅性チェック用。到達したらコンパイルエラーで気づける。 */
 export function assertNever(value: never): never {
   throw new Error(`到達不能な値です: ${JSON.stringify(value)}`);

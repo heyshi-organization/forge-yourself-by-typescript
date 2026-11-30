@@ -23,6 +23,84 @@
         >。契約は課題06と同じで、実現方法が SQL になるだけです。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/request-repository.ts"
+                    ><code>reference/src/db/request-repository.ts</code></a
+                  >
+                </td>
+                <td>守る契約(課題06と同じ)</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/database.ts"
+                    ><code>reference/src/db/database.ts</code></a
+                  >
+                </td>
+                <td>DB を開いて <code>migrate</code> を呼ぶ</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/migrations.ts"
+                    ><code>reference/src/db/migrations.ts</code></a
+                  >
+                </td>
+                <td>テーブル定義と適用処理</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/db/sqlite-request-repository.ts"
+                    ><code>reference/src/db/sqlite-request-repository.ts</code></a
+                  >
+                </td>
+                <td>SQLite の実装</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/test-support/repository-contract.ts"
+                    ><code>test-support/repository-contract.ts</code></a
+                  >
+                </td>
+                <td>課題06と共通の契約テスト</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題01の型と状態遷移、課題06のインターフェース</li>
+          <li>
+            <strong>この成果を使う場所</strong>: 課題06の
+            <code>buildContainer</code> が本番の保存先として使う
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li>列と「状態ごとの必須/NULL」の表を作る</li>
@@ -43,7 +121,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): MIGRATIONS</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/db/migrations.ts(10行目〜)
+/**
  * マイグレーション(スキーマ変更の履歴)。一度適用したものは書き換えず、変更は新しい番号で追加する。
  *
  * 設計メモ:
@@ -119,7 +198,8 @@ export const MIGRATIONS: readonly Migration[] = [
         </p>
         <details>
           <summary>コードを見る(答え): migrate</summary>
-          <pre><code>/** 未適用のマイグレーションを順に適用する。1件ずつトランザクションで囲む。 */
+          <pre><code>// ▼ reference/src/db/migrations.ts(63行目〜)
+/** 未適用のマイグレーションを順に適用する。1件ずつトランザクションで囲む。 */
 export function migrate(
   db: Database.Database,
   migrations: readonly Migration[] = MIGRATIONS,
@@ -165,7 +245,8 @@ export function migrate(
         </p>
         <details>
           <summary>コードを見る(答え): 補助関数と toRequest</summary>
-          <pre><code>function isUniqueViolation(error: unknown, column: string): boolean {
+          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(40行目〜)
+function isUniqueViolation(error: unknown, column: string): boolean {
   return (
     error instanceof Error &amp;&amp;
     (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' &amp;&amp;
@@ -173,11 +254,13 @@ export function migrate(
   );
 }
 
+// ▼ reference/src/db/sqlite-request-repository.ts(48行目〜)
 /** すでに PersistenceError ならそのまま、そうでなければ包む(二重に包まない)。 */
 function asPersistenceError(message: string, error: unknown): PersistenceError {
   return error instanceof PersistenceError ? error : new PersistenceError(message, error);
 }
 
+// ▼ reference/src/db/sqlite-request-repository.ts(53行目〜)
 /** DBの行を、ドメインの判別可能Union型に変換する。status ごとに必須の列を検査する。 */
 function toRequest(row: Row): RepositoryRequest {
   const base = {
@@ -255,9 +338,11 @@ function toRequest(row: Row): RepositoryRequest {
         </p>
         <details>
           <summary>コードを見る(答え): クラスの宣言と getRow</summary>
-          <pre><code>export class SqliteRequestRepository implements RequestRepository {
+          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(110行目〜)
+export class SqliteRequestRepository implements RequestRepository {
   constructor(private readonly db: Database.Database) {}
 
+  // ▼ reference/src/db/sqlite-request-repository.ts(113行目〜)
   private getRow(id: string): Row | undefined {
     return this.db.prepare('SELECT * FROM provisioning_requests WHERE id = ?').get(id) as
       Row | undefined;
@@ -267,7 +352,8 @@ function toRequest(row: Row): RepositoryRequest {
         </details>
         <details>
           <summary>コードを見る(答え): createOrGet / findById</summary>
-          <pre><code>async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
+          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(118行目〜)
+async createOrGet(input: NewRequest): Promise&lt;{ request: RepositoryRequest; created: boolean }&gt; {
   try {
     // SELECT → INSERT の間に別の接続が割り込まないよう、トランザクション内で行う。
     return this.db.transaction(() =&gt; {
@@ -311,6 +397,7 @@ function toRequest(row: Row): RepositoryRequest {
   }
 }
 
+// ▼ reference/src/db/sqlite-request-repository.ts(162行目〜)
 async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
   try {
     const row = this.getRow(id);
@@ -339,7 +426,8 @@ async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
         </p>
         <details>
           <summary>コードを見る(答え): transition</summary>
-          <pre><code>async transition(
+          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(193行目〜)
+async transition(
   id: string,
   from: RequestStatus,
   target: TransitionTarget,
@@ -398,7 +486,8 @@ async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
         </details>
         <details>
           <summary>コードを見る(答え): list / findStale</summary>
-          <pre><code>async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
+          <pre><code>// ▼ reference/src/db/sqlite-request-repository.ts(171行目〜)
+async list(filter: ListFilter): Promise&lt;Page&lt;RepositoryRequest&gt;&gt; {
   try {
     // 値は必ずバインド変数(?)で渡す。文字列連結でSQLを組み立てない(SQLインジェクション対策)。
     const where = filter.status === undefined ? '' : 'WHERE status = ?';
@@ -420,6 +509,7 @@ async findById(id: string): Promise&lt;RepositoryRequest | null&gt; {
   }
 }
 
+// ▼ reference/src/db/sqlite-request-repository.ts(250行目〜)
 async findStale(
   statuses: readonly RequestStatus[],
   olderThan: string,

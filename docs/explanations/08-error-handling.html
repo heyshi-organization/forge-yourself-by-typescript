@@ -22,6 +22,118 @@
         「何が起きたか分からない値」を、<strong>分類した型</strong>に変えるのが出発点です。分類ができれば、再試行するか・利用者に何を返すかは表引きになります。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/github/types.ts"
+                    ><code>reference/src/github/types.ts</code></a
+                  >
+                </td>
+                <td>GitHub クライアントのインターフェース</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/github/errors.ts"
+                    ><code>reference/src/github/errors.ts</code></a
+                  >
+                </td>
+                <td>分類後のエラー <code>GitHubApiError</code> と <code>ambiguous</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/github/classify.ts"
+                    ><code>reference/src/github/classify.ts</code></a
+                  >
+                </td>
+                <td>失敗の分類</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/logging/redact.ts"
+                    ><code>reference/src/logging/redact.ts</code></a
+                  >
+                </td>
+                <td>秘密を伏せる</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/logging/logger.ts"
+                    ><code>reference/src/logging/logger.ts</code></a
+                  >
+                </td>
+                <td><code>redact.ts</code> を使う側</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/resilient-provisioner.ts"
+                    ><code>reference/src/provisioning/resilient-provisioner.ts</code></a
+                  >
+                </td>
+                <td>タイムアウト・再試行・不明な失敗への対処</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/github/fake-github-client.ts"
+                    ><code>reference/src/github/fake-github-client.ts</code></a
+                  >
+                </td>
+                <td>テストで障害を再現する偽物</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/github/octokit-client.ts"
+                    ><code>reference/src/github/octokit-client.ts</code></a
+                  >
+                </td>
+                <td>本物の GitHub を呼ぶ実装。<code>classifyGitHubError</code> を使う</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題02の <code>Result</code>、課題03の
+            <code>withTimeout</code> と <code>retry</code>
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>:
+            <code>ResilientProvisioner</code> は課題06のサービスから呼ばれる。<code>reconcile</code>
+            は課題10
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>classifyGitHubError</code></li>
@@ -41,15 +153,18 @@
         </p>
         <details>
           <summary>コードを見る(答え): 補助関数</summary>
-          <pre><code>function isObject(value: unknown): value is Record&lt;string, unknown&gt; {
+          <pre><code>// ▼ reference/src/github/classify.ts(13行目〜)
+function isObject(value: unknown): value is Record&lt;string, unknown&gt; {
   return typeof value === 'object' &amp;&amp; value !== null;
 }
 
+// ▼ reference/src/github/classify.ts(17行目〜)
 function header(error: HttpErrorLike, name: string): string | undefined {
   const value = error.response?.headers?.[name];
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 }
 
+// ▼ reference/src/github/classify.ts(23行目〜)
 /** レート制限で「何ms待てばよいか」を読み取る。分からなければ undefined。 */
 function readRetryAfterMs(error: HttpErrorLike, now: Date): number | undefined {
   const retryAfter = header(error, 'retry-after');
@@ -62,6 +177,7 @@ function readRetryAfterMs(error: HttpErrorLike, now: Date): number | undefined {
   return undefined;
 }
 
+// ▼ reference/src/github/classify.ts(35行目〜)
 function hasAlreadyExistsError(error: HttpErrorLike): boolean {
   const data = error.response?.data;
   if (!isObject(data) || !Array.isArray(data.errors)) return false;
@@ -72,7 +188,8 @@ function hasAlreadyExistsError(error: HttpErrorLike): boolean {
         </details>
         <details>
           <summary>コードを見る(答え): classifyGitHubError</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/github/classify.ts(43行目〜)
+/**
  * GitHub/Octokit が投げた「何でもありの unknown」を、アプリが扱える GitHubApiError に分類する。
  * 想定外の形でも例外を投げず、必ず GitHubApiError を返すこと。
  */
@@ -152,7 +269,8 @@ export function classifyGitHubError(error: unknown, now: Date = new Date()): Git
         </p>
         <details>
           <summary>コードを見る(答え): isRetryableGitHubError / toErrorCode</summary>
-          <pre><code>/** 再試行してよい失敗か。入力や権限の問題は何度やっても結果は変わらないので再試行しない。 */
+          <pre><code>// ▼ reference/src/github/classify.ts(106行目〜)
+/** 再試行してよい失敗か。入力や権限の問題は何度やっても結果は変わらないので再試行しない。 */
 export function isRetryableGitHubError(error: GitHubApiError): boolean {
   switch (error.kind) {
     case 'rate_limit':
@@ -170,6 +288,7 @@ export function isRetryableGitHubError(error: GitHubApiError): boolean {
   }
 }
 
+// ▼ reference/src/github/classify.ts(124行目〜)
 /** GitHubの失敗の種類を、利用者に返すエラーコードに対応づける。 */
 export function toErrorCode(kind: GitHubErrorKind): ErrorCode {
   switch (kind) {
@@ -213,17 +332,20 @@ export function toErrorCode(kind: GitHubErrorKind): ErrorCode {
         </p>
         <details>
           <summary>コードを見る(答え): パターンと redactString</summary>
-          <pre><code>/** 値そのものが秘密情報の形をしているもの(GitHubのトークン、Bearer、URL内の認証情報)。 */
+          <pre><code>// ▼ reference/src/logging/redact.ts(5行目〜)
+/** 値そのものが秘密情報の形をしているもの(GitHubのトークン、Bearer、URL内の認証情報)。 */
 const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
   /\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /(https?:\/\/)[^\s/@:]+:[^\s/@]+@/g,
 ];
+// ▼ reference/src/logging/redact.ts(13行目〜)
 /** キー名から「中身を見ずに隠すべき」と判断するもの。 */
 const SECRET_KEY_PATTERN =
   /token|secret|password|passwd|authorization|api[-_]?key|cookie|private[-_]?key/i;
 
+// ▼ reference/src/logging/redact.ts(17行目〜)
 export function redactString(value: string): string {
   return SECRET_VALUE_PATTERNS.reduce(
     (acc, pattern) =&gt;
@@ -238,7 +360,8 @@ export function redactString(value: string): string {
         </details>
         <details>
           <summary>コードを見る(答え): redactSecrets</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/logging/redact.ts(29行目〜)
+/**
  * ログに出す値から秘密情報を除いたコピーを返す(元の値は変更しない)。
  * - キー名が SECRET_KEY_PATTERN に一致する値は丸ごと隠す
  * - 文字列は SECRET_VALUE_PATTERNS に一致する部分を隠す
@@ -294,7 +417,8 @@ export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet&lt;o
         </p>
         <details>
           <summary>コードを見る(答え): クラスの宣言とコンストラクタ</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(28行目〜)
+/**
  * タイムアウト・リトライ・「結果が分からない失敗」への対処を持つプロビジョナー。
  *
  * 重要な考え方:
@@ -305,6 +429,7 @@ export function redactSecrets(value: unknown, depth = 0, seen = new WeakSet&lt;o
 export class ResilientProvisioner implements RepositoryProvisioner {
   private readonly skewToleranceMs: number;
 
+  // ▼ reference/src/provisioning/resilient-provisioner.ts(39行目〜)
   constructor(private readonly options: ResilientProvisionerOptions) {
     this.skewToleranceMs = options.skewToleranceMs ?? 60_000;
   }
@@ -313,7 +438,8 @@ export class ResilientProvisioner implements RepositoryProvisioner {
         </details>
         <details>
           <summary>コードを見る(答え): call と toFailure</summary>
-          <pre><code>/** タイムアウト + リトライ + エラー分類 + ログ をまとめた共通の呼び出し口。 */
+          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(146行目〜)
+/** タイムアウト + リトライ + エラー分類 + ログ をまとめた共通の呼び出し口。 */
 private call&lt;T&gt;(
   operation: string,
   context: ProvisionContext,
@@ -371,6 +497,7 @@ private call&lt;T&gt;(
   );
 }
 
+// ▼ reference/src/provisioning/resilient-provisioner.ts(204行目〜)
 private toFailure(error: unknown): ProvisionFailure {
   const inner = error instanceof RetryExhaustedError ? error.lastError : error;
   if (inner instanceof GitHubApiError) {
@@ -404,7 +531,8 @@ private toFailure(error: unknown): ProvisionFailure {
         </p>
         <details>
           <summary>コードを見る(答え): provision / reconcile</summary>
-          <pre><code>async provision(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
+          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(43行目〜)
+async provision(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
   let ambiguousSeen = false;
   try {
     if (spec.ownerType === 'user') {
@@ -447,6 +575,7 @@ private toFailure(error: unknown): ProvisionFailure {
   }
 }
 
+// ▼ reference/src/provisioning/resilient-provisioner.ts(86行目〜)
 async reconcile(spec: RepositorySpec, context: ProvisionContext): Promise&lt;ProvisionResult&gt; {
   try {
     const existing = await this.call('getRepository', context, (signal) =&gt;
@@ -463,7 +592,8 @@ async reconcile(spec: RepositorySpec, context: ProvisionContext): Promise&lt;Pro
         </details>
         <details>
           <summary>コードを見る(答え): finish と確認用の関数</summary>
-          <pre><code>/** topics を設定する。失敗してもリポジトリ自体は作成済みなので、警告として返す。 */
+          <pre><code>// ▼ reference/src/provisioning/resilient-provisioner.ts(100行目〜)
+/** topics を設定する。失敗してもリポジトリ自体は作成済みなので、警告として返す。 */
 private async finish(
   spec: RepositorySpec,
   repository: GitHubRepositoryInfo,
@@ -486,16 +616,19 @@ private async finish(
   return { repository, warnings };
 }
 
+// ▼ reference/src/provisioning/resilient-provisioner.ts(123行目〜)
 private isCreatedByThisRun(repo: GitHubRepositoryInfo, context: ProvisionContext): boolean {
   return Date.parse(repo.createdAt) &gt;= Date.parse(context.startedAt) - this.skewToleranceMs;
 }
 
+// ▼ reference/src/provisioning/resilient-provisioner.ts(127行目〜)
 private lookup(spec: RepositorySpec, context: ProvisionContext) {
   return this.call('getRepository', context, (signal) =&gt;
     this.options.github.getRepository(spec.owner, spec.name, { signal }),
   );
 }
 
+// ▼ reference/src/provisioning/resilient-provisioner.ts(133行目〜)
 private async tryLookup(spec: RepositorySpec, context: ProvisionContext) {
   try {
     const repo = await withTimeout(

@@ -22,6 +22,64 @@
         ジェネリクスは「中身の型を後から決める」仕組みです。<strong>入力の型と出力の型の関係</strong>を型引数で表すのがコツです。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/result.ts"
+                    ><code>reference/src/shared/result.ts</code></a
+                  >
+                </td>
+                <td>成功・失敗を値で表す <code>Result</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/shared/page.ts"
+                    ><code>reference/src/shared/page.ts</code></a
+                  >
+                </td>
+                <td>一覧の型 <code>Page</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/provisioning/types.ts"
+                    ><code>reference/src/provisioning/types.ts</code></a
+                  >
+                </td>
+                <td><code>Result</code> の使用例 <code>ProvisionResult</code></td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題01の判別可能Unionの考え方</li>
+          <li>
+            <strong>この成果を使う場所</strong>: <code>Result</code> は課題08・06、<code>Page</code>
+            は課題06・09の一覧
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>Result&lt;T, E&gt;</code> を定義する</li>
@@ -40,17 +98,20 @@
         </p>
         <details>
           <summary>コードを見る(答え): Result / ok / err</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/shared/result.ts(1行目〜)
+/**
  * 成功(Ok)か失敗(Err)かを「値」として表す型。
  * 例外と違い、失敗しうることが関数のシグネチャに現れる。
  */
 export type Result&lt;T, E&gt; =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
+// ▼ reference/src/shared/result.ts(9行目〜)
 export function ok&lt;T&gt;(value: T): Result&lt;T, never&gt; {
   return { ok: true, value };
 }
 
+// ▼ reference/src/shared/result.ts(13行目〜)
 export function err&lt;E&gt;(error: E): Result&lt;never, E&gt; {
   return { ok: false, error };
 }</code></pre>
@@ -78,14 +139,17 @@ export function err&lt;E&gt;(error: E): Result&lt;never, E&gt; {
         </p>
         <details>
           <summary>コードを見る(答え): map / mapErr / flatMap / unwrapOr</summary>
-          <pre><code>export function map&lt;T, U, E&gt;(result: Result&lt;T, E&gt;, fn: (value: T) =&gt; U): Result&lt;U, E&gt; {
+          <pre><code>// ▼ reference/src/shared/result.ts(17行目〜)
+export function map&lt;T, U, E&gt;(result: Result&lt;T, E&gt;, fn: (value: T) =&gt; U): Result&lt;U, E&gt; {
   return result.ok ? ok(fn(result.value)) : result;
 }
 
+// ▼ reference/src/shared/result.ts(21行目〜)
 export function mapErr&lt;T, E, F&gt;(result: Result&lt;T, E&gt;, fn: (error: E) =&gt; F): Result&lt;T, F&gt; {
   return result.ok ? result : err(fn(result.error));
 }
 
+// ▼ reference/src/shared/result.ts(25行目〜)
 export function flatMap&lt;T, U, E, F&gt;(
   result: Result&lt;T, E&gt;,
   fn: (value: T) =&gt; Result&lt;U, F&gt;,
@@ -93,6 +157,7 @@ export function flatMap&lt;T, U, E, F&gt;(
   return result.ok ? fn(result.value) : result;
 }
 
+// ▼ reference/src/shared/result.ts(32行目〜)
 export function unwrapOr&lt;T, E&gt;(result: Result&lt;T, E&gt;, fallback: T): T {
   return result.ok ? result.value : fallback;
 }</code></pre>
@@ -121,7 +186,8 @@ export function unwrapOr&lt;T, E&gt;(result: Result&lt;T, E&gt;, fallback: T): T
         </p>
         <details>
           <summary>コードを見る(答え): collect / fromPromise</summary>
-          <pre><code>/** 最初に見つかったErrを返す。全部Okなら値の配列を返す。 */
+          <pre><code>// ▼ reference/src/shared/result.ts(36行目〜)
+/** 最初に見つかったErrを返す。全部Okなら値の配列を返す。 */
 export function collect&lt;T, E&gt;(results: readonly Result&lt;T, E&gt;[]): Result&lt;T[], E&gt; {
   const values: T[] = [];
   for (const r of results) {
@@ -131,6 +197,7 @@ export function collect&lt;T, E&gt;(results: readonly Result&lt;T, E&gt;[]): Res
   return ok(values);
 }
 
+// ▼ reference/src/shared/result.ts(46行目〜)
 /** 例外を投げうる非同期処理を Result に変換する。 */
 export async function fromPromise&lt;T&gt;(promise: Promise&lt;T&gt;): Promise&lt;Result&lt;T, unknown&gt;&gt; {
   try {
@@ -164,7 +231,8 @@ export async function fromPromise&lt;T&gt;(promise: Promise&lt;T&gt;): Promise&l
         <p>一覧の「中身の型」だけが場面ごとに違うので、そこを型引数にします。</p>
         <details>
           <summary>コードを見る(答え): shared/page.ts</summary>
-          <pre><code>/** ページネーション付き一覧の汎用型。 */
+          <pre><code>// ▼ reference/src/shared/page.ts(1行目〜)
+/** ページネーション付き一覧の汎用型。 */
 export interface Page&lt;T&gt; {
   readonly items: readonly T[];
   readonly total: number;
@@ -172,11 +240,13 @@ export interface Page&lt;T&gt; {
   readonly offset: number;
 }
 
+// ▼ reference/src/shared/page.ts(10行目〜)
 /** 要素の型だけを変換し、ページ情報(total/limit/offset)は保つ。 */
 export function mapPage&lt;T, U&gt;(page: Page&lt;T&gt;, fn: (item: T) =&gt; U): Page&lt;U&gt; {
   return { ...page, items: page.items.map(fn) };
 }
 
+// ▼ reference/src/shared/page.ts(15行目〜)
 /** 配列の一部を切り出して Page にする(インメモリ実装で使う)。 */
 export function sliceToPage&lt;T&gt;(all: readonly T[], limit: number, offset: number): Page&lt;T&gt; {
   return { items: all.slice(offset, offset + limit), total: all.length, limit, offset };

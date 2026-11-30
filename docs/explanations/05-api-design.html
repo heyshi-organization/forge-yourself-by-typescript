@@ -23,6 +23,99 @@
         >」だけです。先にエラーの出口を1か所に作ります。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/errors.ts"
+                    ><code>reference/src/http/errors.ts</code></a
+                  >
+                </td>
+                <td>例外を HTTP のエラー応答に変換する</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/app.ts"
+                    ><code>reference/src/http/app.ts</code></a
+                  >
+                </td>
+                <td>
+                  ルート定義。<code>resolveCorrelationId</code> と
+                  <code>parseIdempotencyKey</code> は用意済み
+                </td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/errors/catalog.ts"
+                    ><code>reference/src/errors/catalog.ts</code></a
+                  >
+                </td>
+                <td>エラーコードごとのステータスと文面</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/errors/app-error.ts"
+                    ><code>reference/src/errors/app-error.ts</code></a
+                  >
+                </td>
+                <td>想定しているエラー <code>AppError</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/resource.ts"
+                    ><code>reference/src/http/resource.ts</code></a
+                  >
+                </td>
+                <td>応答の形 <code>toRequestResource</code></td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/openapi.ts"
+                    ><code>reference/src/http/openapi.ts</code></a
+                  >
+                </td>
+                <td><code>/openapi.json</code> の中身</td>
+                <td>用意済み</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題04のスキーマ</li>
+          <li>
+            <strong>この成果を使う場所</strong>: 呼び出し先の <code>service</code> は課題06(<code
+              >get</code
+            >
+            / <code>list</code>)と課題10(<code>submit</code>)で実装する
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li><code>sendError</code></li>
@@ -44,7 +137,8 @@
           <summary>
             コードを見る(答え): sendError / toFieldIssues / parseWith / coerceErrorCode
           </summary>
-          <pre><code>export function sendError(
+          <pre><code>// ▼ reference/src/http/errors.ts(23行目〜)
+export function sendError(
   request: FastifyRequest,
   reply: FastifyReply,
   code: ErrorCode,
@@ -69,11 +163,13 @@
   return reply.status(def.status).send(body);
 }
 
+// ▼ reference/src/http/errors.ts(48行目〜)
 /** ZodErrorを、入力値を含まない FieldIssue の配列にする。 */
 export function toFieldIssues(error: ZodError): FieldIssue[] {
   return error.issues.map((i) =&gt; ({ path: i.path.join('.') || '(root)', message: i.message }));
 }
 
+// ▼ reference/src/http/errors.ts(53行目〜)
 /** スキーマで検証する。失敗したら VALIDATION_ERROR(400) の AppError を投げる。 */
 export function parseWith&lt;T&gt;(schema: ZodType&lt;T&gt;, value: unknown): T {
   const result = schema.safeParse(value);
@@ -82,6 +178,7 @@ export function parseWith&lt;T&gt;(schema: ZodType&lt;T&gt;, value: unknown): T 
   return result.data;
 }
 
+// ▼ reference/src/http/errors.ts(94行目〜)
 /** 保存済みの失敗(FAILED)のコードをHTTPレスポンスにするときに使う。 */
 export function coerceErrorCode(code: string): ErrorCode {
   return isErrorCode(code) ? code : 'INTERNAL_ERROR';
@@ -111,7 +208,8 @@ export function coerceErrorCode(code: string): ErrorCode {
         </p>
         <details>
           <summary>コードを見る(答え): handleError</summary>
-          <pre><code>/** すべての例外を、利用者に返してよい形に変換する(エラーハンドラから呼ぶ)。 */
+          <pre><code>// ▼ reference/src/http/errors.ts(61行目〜)
+/** すべての例外を、利用者に返してよい形に変換する(エラーハンドラから呼ぶ)。 */
 export function handleError(
   error: unknown,
   request: FastifyRequest,
@@ -163,7 +261,8 @@ export function handleError(
         </p>
         <details>
           <summary>コードを見る(答え): buildApp</summary>
-          <pre><code>export function buildApp(deps: AppDeps): FastifyInstance {
+          <pre><code>// ▼ reference/src/http/app.ts(42行目〜)
+export function buildApp(deps: AppDeps): FastifyInstance {
   const { service } = deps;
   const app = Fastify({
     loggerInstance: deps.logger,

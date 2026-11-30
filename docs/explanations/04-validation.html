@@ -22,6 +22,77 @@
         型は実行時に消えます。<strong>スキーマを1回書いて、検証と型の両方を得る</strong>のがこの課題です。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/schemas/repository.ts"
+                    ><code>reference/src/schemas/repository.ts</code></a
+                  >
+                </td>
+                <td>ボディ・ヘッダ・クエリのスキーマ</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/schemas/config.ts"
+                    ><code>reference/src/schemas/config.ts</code></a
+                  >
+                </td>
+                <td>環境変数のスキーマと <code>parseConfig</code></td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/schemas/setup.ts"
+                    ><code>reference/src/schemas/setup.ts</code></a
+                  >
+                </td>
+                <td>Zod の既定メッセージを日本語にする</td>
+                <td>用意済み</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/http/openapi.ts"
+                    ><code>reference/src/http/openapi.ts</code></a
+                  >
+                </td>
+                <td>ボディのスキーマから API 仕様を作る</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li>
+            <strong>前の課題から使う</strong>: 課題01の配列(<code>OWNER_TYPES</code> など)と
+            <code>RepositorySpec</code>
+          </li>
+          <li>
+            <strong>この成果を使う場所</strong>: スキーマは課題05のルート、<code>AppConfig</code>
+            は課題06の <code>buildContainer</code>
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li>単独の値(名前・owner・topic)のスキーマ</li>
@@ -39,7 +110,8 @@
         </p>
         <details>
           <summary>コードを見る(答え): repositoryNameSchema / ownerSchema / topicSchema</summary>
-          <pre><code>/**
+          <pre><code>// ▼ reference/src/schemas/repository.ts(7行目〜)
+/**
  * GitHubのリポジトリ名の規則(英数字・ . _ -、100文字以内)に、安全のための制約を加えたもの。
  * - "." と ".." は拒否(パストラバーサルの足がかりになる)
  * - ".git" で終わる名前はGitHubが拒否する
@@ -52,6 +124,7 @@ export const repositoryNameSchema = z
   .refine((v) =&gt; v !== '.' &amp;&amp; v !== '..', '"." と ".." は使えません')
   .refine((v) =&gt; !v.toLowerCase().endsWith('.git'), '".git" で終わる名前は使えません');
 
+// ▼ reference/src/schemas/repository.ts(20行目〜)
 /** GitHubのユーザー名/Organization名: 英数字とハイフン、39文字以内、先頭末尾はハイフン不可、連続ハイフン不可。 */
 export const ownerSchema = z
   .string()
@@ -63,6 +136,7 @@ export const ownerSchema = z
   )
   .refine((v) =&gt; !v.includes('--'), '連続したハイフンは使えません');
 
+// ▼ reference/src/schemas/repository.ts(31行目〜)
 export const topicSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{0,49}$/, 'topicは小文字英数字とハイフン、50文字以内です');</code></pre>
@@ -90,10 +164,12 @@ export const topicSchema = z
         </p>
         <details>
           <summary>コードを見る(答え): createRepositoryBodySchema と toRepositorySpec</summary>
-          <pre><code>/** 制御文字(改行を含む)を禁止する。ログ・ヘッダへの混入防止。 */
+          <pre><code>// ▼ reference/src/schemas/repository.ts(35行目〜)
+/** 制御文字(改行を含む)を禁止する。ログ・ヘッダへの混入防止。 */
 // eslint-disable-next-line no-control-regex -- 制御文字を検出するのが目的
 const noControlChars = (v: string) =&gt; !/[\u0000-\u001f\u007f]/.test(v);
 
+// ▼ reference/src/schemas/repository.ts(39行目〜)
 /**
  * POST /v1/repository-requests のボディ。
  * strict() で想定外のフィールドを拒否する(Mass Assignment対策)。
@@ -118,9 +194,11 @@ export const createRepositoryBodySchema = z
   })
   .strict();
 
+// ▼ reference/src/schemas/repository.ts(63行目〜)
 /** スキーマから型を導出する。型定義と実行時検証が二重管理にならない。 */
 export type CreateRepositoryBody = z.infer&lt;typeof createRepositoryBodySchema&gt;;
 
+// ▼ reference/src/schemas/repository.ts(66行目〜)
 /** 検証済みの入力を、ドメインの RepositorySpec に変換する。 */
 export function toRepositorySpec(body: CreateRepositoryBody): RepositorySpec {
   return {
@@ -157,11 +235,13 @@ export function toRepositorySpec(body: CreateRepositoryBody): RepositorySpec {
         <p>クエリはすべて文字列で届くので、<code>z.coerce</code> で数値に変えてから検証します。</p>
         <details>
           <summary>コードを見る(答え): idempotencyKeySchema / listQuerySchema</summary>
-          <pre><code>/** Idempotency-Key ヘッダ。UUIDも許容できるよう英数字・ - _ のみ、8〜128文字。 */
+          <pre><code>// ▼ reference/src/schemas/repository.ts(79行目〜)
+/** Idempotency-Key ヘッダ。UUIDも許容できるよう英数字・ - _ のみ、8〜128文字。 */
 export const idempotencyKeySchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{8,128}$/, '8〜128文字の英数字・ - _ のみ使えます');
 
+// ▼ reference/src/schemas/repository.ts(84行目〜)
 export const listQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -170,6 +250,7 @@ export const listQuerySchema = z
   })
   .strict();
 
+// ▼ reference/src/schemas/repository.ts(92行目〜)
 export type ListQuery = z.infer&lt;typeof listQuerySchema&gt;;</code></pre>
         </details>
         <h3>書き方のポイント</h3>
@@ -188,7 +269,8 @@ export type ListQuery = z.infer&lt;typeof listQuerySchema&gt;;</code></pre>
         </p>
         <details>
           <summary>コードを見る(答え): envSchema</summary>
-          <pre><code>const envSchema = z
+          <pre><code>// ▼ reference/src/schemas/config.ts(7行目〜)
+const envSchema = z
   .object({
     HOST: z.string().default('127.0.0.1'),
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
@@ -223,7 +305,8 @@ export type ListQuery = z.infer&lt;typeof listQuerySchema&gt;;</code></pre>
         </details>
         <details>
           <summary>コードを見る(答え): parseConfig</summary>
-          <pre><code>/** 環境変数から設定を読む。値は含めず、どの変数が悪いかだけをエラーにする。 */
+          <pre><code>// ▼ reference/src/schemas/config.ts(60行目〜)
+/** 環境変数から設定を読む。値は含めず、どの変数が悪いかだけをエラーにする。 */
 export function parseConfig(env: Record&lt;string, string | undefined&gt;): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {

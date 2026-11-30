@@ -25,6 +25,90 @@
         </ol>
       </section>
       <section>
+        <h2>全体のつながり: 1件の作成要求がたどる順番</h2>
+        <p>
+          どの課題が、アプリのどこを作っているかの地図です。ファイルは
+          <code>reference/src/</code> からの相対パスです。
+        </p>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>順</th>
+                <th>処理</th>
+                <th>ファイル</th>
+                <th>解説</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>起動して設定を読み、部品を組み立てる</td>
+                <td><code>main.ts / composition.ts</code></td>
+                <td>
+                  <a href="04-validation.html">04</a> /
+                  <a href="06-dependency-injection.html">06</a>
+                </td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><code>POST</code> を受けて入力を検証する</td>
+                <td><code>http/app.ts / schemas/repository.ts</code></td>
+                <td><a href="05-api-design.html">05</a> / <a href="04-validation.html">04</a></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>同じ要求かを確認して受け付ける</td>
+                <td><code>services/provisioning-service.ts の submit</code></td>
+                <td><a href="10-idempotency.html">10</a></td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>要求を保存する</td>
+                <td><code>db/sqlite-request-repository.ts の createOrGet</code></td>
+                <td>
+                  <a href="09-database.html">09</a> / <a href="06-dependency-injection.html">06</a>
+                </td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>実行権を取って処理する</td>
+                <td><code>services/provisioning-service.ts の process</code></td>
+                <td>
+                  <a href="06-dependency-injection.html">06</a> /
+                  <a href="01-typescript-types.html">01</a>
+                </td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>GitHub に作成を依頼する</td>
+                <td><code>provisioning/resilient-provisioner.ts</code></td>
+                <td>
+                  <a href="08-error-handling.html">08</a> / <a href="03-async-await.html">03</a>
+                </td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td>結果を保存する</td>
+                <td><code>services/provisioning-service.ts の finalize</code></td>
+                <td>
+                  <a href="06-dependency-injection.html">06</a> /
+                  <a href="09-database.html">09</a> / <a href="02-generics.html">02</a>
+                </td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td>応答を返す。失敗はエラー形式にする</td>
+                <td><code>http/resource.ts / http/errors.ts</code></td>
+                <td>
+                  <a href="05-api-design.html">05</a> / <a href="01-typescript-types.html">01</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
         <h2>一覧</h2>
         <div class="table">
           <table>

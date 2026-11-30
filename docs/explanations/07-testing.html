@@ -22,6 +22,74 @@
         良いテストは「<strong>コードが間違っていたら失敗する</strong>」テストです。仕様を1行ずつ読み、「ここが壊れたら、どの値が変わるか」を考えます。
       </p>
       <section>
+        <h2>reference/ との対応とつながり</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル</th>
+                <th>役割</th>
+                <th>扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/reference/src/async/retry.ts"
+                    ><code>reference/src/async/retry.ts</code></a
+                  >
+                </td>
+                <td>テストする対象(課題03)</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/starter/test/ex07-retry.test.ts"
+                    ><code>starter/test/ex07-retry.test.ts</code></a
+                  >
+                </td>
+                <td>テストを書くファイル</td>
+                <td><strong>この課題で実装</strong></td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/exercises/tests/ex03-retry.test.ts"
+                    ><code>exercises/tests/ex03-retry.test.ts</code></a
+                  >
+                </td>
+                <td>課題03の受け入れテスト。書き方の見本</td>
+                <td>参考に読む</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href="https://github.com/heyshi-organization/forge-yourself-by-typescript/blob/main/exercises/mutants/retry.json"
+                    ><code>exercises/mutants/retry.json</code></a
+                  >
+                </td>
+                <td>仕込むバグの一覧</td>
+                <td>参考に読む</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          コードの先頭の
+          <code>// ▼</code> は、抜き出し元のファイルと行番号です。エディタで同じ場所を開いて、前後と
+          <code>import</code> も見てください。
+        </p>
+        <ul>
+          <li><strong>前の課題から使う</strong>: 課題03の <code>retry</code></li>
+          <li>
+            <strong>この成果を使う場所</strong>:
+            「壊れたら失敗するテスト」の考え方は、以降の課題と課題13
+          </li>
+        </ul>
+      </section>
+      <section>
         <h2>進める順番</h2>
         <ol>
           <li>仕様の1行を1つのテストにする</li>
